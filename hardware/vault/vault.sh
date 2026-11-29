@@ -432,11 +432,14 @@ import locale
 import math
 import os
 import re
+import select
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import unicodedata
@@ -532,23 +535,52 @@ def run(cmd, timeout=40, env=None):
             except OSError:
                 return
             time.sleep(wait)
-    timer = threading.Timer(timeout, kill)
-    timer.start()
+    # Read with a deadline of its own (owner 2026-11-24: the screen stood still since the day before;
+    # a process the command started in another process group, out of the kill's reach, kept the
+    # output open, and a plain read waited for it for good): past the deadline the output is
+    # closed from this side, whoever still holds it.
+    deadline = time.monotonic() + timeout
+    fd = p.stdout.fileno()
+    chunks, size, code = [], 0, 1
     try:
-        data = p.stdout.read(MAX_BYTES + 1)
-        if len(data) > MAX_BYTES:
-            kill()
-            data = b""
-        p.stdout.close()
-        code = p.wait()
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                # (The command itself done, only something it left behind holding the output: what
+                # it wrote is kept.)
+                if p.poll() is None:
+                    chunks = []
+                kill()
+                break
+            ready, _, _ = select.select([fd], [], [], min(left, 5))
+            if not ready:
+                continue
+            b = os.read(fd, 65536)
+            if not b:
+                break
+            chunks.append(b)
+            size += len(b)
+            if size > MAX_BYTES:
+                kill()
+                chunks = []
+                break
     except (OSError, ValueError):
         kill()
-        code, data = 1, b""
+        chunks = []
     finally:
-        timer.cancel()
-        if p.poll() is None:
+        try:
+            p.stdout.close()
+        except OSError:
+            pass
+        try:
+            code = p.wait(timeout=max(1, deadline - time.monotonic()) + 5)
+        except subprocess.TimeoutExpired:
             kill()
-            p.wait()
+            try:
+                code = p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                code = 1
+    data = b"".join(chunks)
     return code, data.decode("utf-8", "replace")
 
 
@@ -705,13 +737,42 @@ class Data:
         return [i for i in items[:200] if isinstance(i, dict)], ""
 
 
+def watchdog():
+    """Tells systemd the screen is alive (WatchdogSec in neon-vault-monitor.service)."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(b"WATCHDOG=1", addr)
+    except OSError:
+        pass
+
+
 def refresher(data, stop):
     while not stop.is_set():
+        resume_output()
         try:
             data.refresh()
         except Exception:
             pass
-        stop.wait(EVERY)
+        # (Every 10 s, not only after a refresh: a paused screen comes back soon.)
+        for _ in range(EVERY // 10):
+            if stop.wait(10):
+                return
+            resume_output()
+
+
+def resume_output():
+    """The console's output started again if it was paused (Scroll Lock or Ctrl+S on its keyboard;
+    owner 2026-11-24: the screen stood still for a day while its data went on being read). From this
+    thread: the drawing one is the one that waits."""
+    try:
+        termios.tcflow(sys.stdout.fileno(), termios.TCOON)
+    except (OSError, ValueError, termios.error):
+        pass
 
 
 class Screen:
@@ -922,7 +983,15 @@ def main(scr):
     screen = Screen(scr, data)
     scr.timeout(1000)
     told = set()
+    started = time.monotonic()
     while True:
+        # Watched (owner 2026-11-24, a screen that stood still): systemd starts it again when these
+        # stop, from a screen that cannot draw, or data not renewed for 10 minutes (a refresh stuck
+        # for good).
+        with data.lock:
+            fresh = data.updated and time.time() - data.updated < 600
+        if fresh or time.monotonic() - started < 600:
+            watchdog()
         try:
             screen.draw()
         except Exception as e:
@@ -1003,6 +1072,8 @@ monitor() {
             # (Joined at a control character no text on either side has: they are taken out.)
             paste -d "$(printf '\001')" "$TMP/left" "$TMP/right" | head -n $((rows - 1)) | sed "s/$(printf '\001')/ $dim│$off /"
         fi
+        # (Alive, for the service's watchdog: the Python screen tells it itself.)
+        systemd-notify WATCHDOG=1 2>/dev/null || true
         sleep "$MONITOR_EVERY"
     done
 }

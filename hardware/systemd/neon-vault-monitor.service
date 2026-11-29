@@ -17,6 +17,11 @@ TTYVHangup=yes
 Environment=TERM=linux
 Restart=always
 RestartSec=10
+# Started again when the screen stops telling it is alive (it does every second while it draws and
+# its data is no older than 10 minutes; owner 2026-11-24: it stood still for a day). The Python
+# screen is a child of the shell, hence all.
+WatchdogSec=180
+NotifyAccess=all
 
 [Install]
 WantedBy=multi-user.target
