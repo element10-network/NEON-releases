@@ -383,7 +383,7 @@ screens() {
 case "$(tty)" in /dev/tty[0-9]*) [ -z "${VAULT_SHELL:-}" ] && /opt/neon-vault/vault.sh menu ;; esac
 EOF2
     chown -h "$USER_NAME:$USER_NAME" "$profile"
-    # The first console: the monitor instead of a login (nothing can be typed there). Someone logged
+    # The first console: the monitor instead of a login (only Tab and the scrolling keys work there). Someone logged
     # in there (the menu that runs this update): not now, it would end that session and this update
     # with it (review 2026-11-19), but from the next start.
     systemctl disable getty@tty1.service >/dev/null 2>&1 || true
@@ -448,6 +448,7 @@ monitor_py() {
 # only scroll the two lists.
 import ctypes
 import curses
+import functools
 import json
 import locale
 import math
@@ -493,6 +494,13 @@ def clean(s):
     """Text from elsewhere, as one line without control or format characters."""
     if s is None:
         return ""
+    # The same texts every frame (the scanner's packets, the atoms): each cleaned once (review 2026-12-05: a full
+    # scanner took a few hundred ms a frame on a Pi, and a held arrow key ran on after it was let go).
+    return _clean(s if isinstance(s, str) else str(s))
+
+
+@functools.lru_cache(maxsize=4096)
+def _clean(s):
     # Accents written as a letter and a combining mark joined into one character first (review 2026-12-05: the
     # mark alone is left out below).
     s = unicodedata.normalize("NFC", str(s))
@@ -510,6 +518,7 @@ def clean(s):
 _wcwidth = []
 
 
+@functools.lru_cache(maxsize=4096)
 def cwidth(c):
     """The columns curses gives `c`: glibc's wcwidth, which ncurses itself uses (review 2026-12-05: Python's East Asian
     Width differs on some, Hangul jamo and the Yijing and circled-number symbols, and the screen came apart again).
@@ -858,7 +867,7 @@ class Screen:
         self.CHOSEN = curses.color_pair(8) | curses.A_BOLD
         set_palette()
         # The two lists scroll (owner 2026-12-05): Tab chooses which one the arrow keys, Page Up/Down, Home and
-        # End move; the chosen one's title is drawn reversed. Each list's first lines (the column heads, the
+        # End move; the chosen one's title is white on the accent (CHOSEN). Each list's first lines (the column heads, the
         # scanner's count) stay. `rows`: how many of its lines a list showed at the last frame.
         self.focus, self.off, self.rows, self.panels = "scan", {"atoms": 0, "scan": 0}, {"atoms": 1, "scan": 1}, []
 
@@ -866,7 +875,8 @@ class Screen:
         """A key on the monitor's screen: only what it shows moves, nothing else can be done there."""
         if k in (9, curses.KEY_BTAB):
             if len(self.panels) > 1:
-                self.focus = self.panels[(self.panels.index(self.focus) + 1) % len(self.panels)] if self.focus in self.panels else self.panels[0]
+                step = -1 if k == curses.KEY_BTAB else 1
+                self.focus = self.panels[(self.panels.index(self.focus) + step) % len(self.panels)] if self.focus in self.panels else self.panels[0]
             return
         if self.focus not in self.panels:
             if not self.panels:
@@ -1004,17 +1014,15 @@ class Screen:
         for i, parts in enumerate(nlines[:ih]):
             self.put(s, iy + i, ix, parts, iw)
         y += nh
-        panels = []
+        # Which lists show, before drawing them: the chosen one's title is coloured in this same frame.
+        self.panels = (["atoms"] if H - y >= 3 else []) + (["scan"] if split else [])
         if H - y >= 3:
-            panels.append("atoms")
             lines = self.safe(self.atom_lines, ex, lw - 4)
             self.listing("atoms", y, 0, H - y, lw, "ATOMS", lines, 1 if len(lines) > 1 else 0)
         # Right: the world scanner.
         if split:
-            panels.append("scan")
             lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
             self.listing("scan", top, lw, H - top, rw, "WORLD SCANNER", lines, 1)
-        self.panels = panels
         s.refresh()
 
     def safe(self, lines, *args):
