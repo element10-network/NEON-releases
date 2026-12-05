@@ -414,10 +414,11 @@ palette() {
     for e in $VAULT_PALETTE; do printf '\033]P%x%s' "${e%%:*}" "${e#*:}"; done
 }
 # whiptail (newt) in the same colours: flat dark panes framed in the line colour, the item and button
-# chosen in the accent, fields on the line colour.
+# chosen in the accent, fields on the line colour. (whiptail's <Ok> buttons are compact: compactbutton
+# unchosen, and chosen in button's colours, not actbutton's; owner 2026-12-05: the chosen one did not show.)
 NEWT_COLORS='root=lightgray,black roottext=gray,black helpline=gray,black shadow=black,black
 border=blue,black window=lightgray,black title=brightcyan,black
-button=lightgray,black actbutton=black,cyan compactbutton=lightgray,black
+button=black,cyan actbutton=black,cyan compactbutton=lightgray,black
 checkbox=lightgray,black actcheckbox=black,cyan label=lightgray,black
 listbox=lightgray,black actlistbox=black,cyan sellistbox=brightcyan,black actsellistbox=black,cyan
 textbox=lightgray,black acttextbox=black,cyan entry=white,blue disentry=gray,blue
@@ -852,6 +853,9 @@ class Screen:
         # The console in the panel's Neon Pro colours (PALETTE): cyan the accent, blue the lines, bold blue the
         # muted grey of notes, magenta MeshCore's. Set after curses has started (it may reset the palette).
         self.MUTED = self.BLUE | curses.A_BOLD
+        # The chosen list's title: white on the accent (owner 2026-12-05: reversed, it was the page's grey on it).
+        curses.init_pair(8, curses.COLOR_WHITE, curses.COLOR_CYAN)
+        self.CHOSEN = curses.color_pair(8) | curses.A_BOLD
         set_palette()
         # The two lists scroll (owner 2026-12-05): Tab chooses which one the arrow keys, Page Up/Down, Home and
         # End move; the chosen one's title is drawn reversed. Each list's first lines (the column heads, the
@@ -925,7 +929,7 @@ class Screen:
             s.attroff(self.BLUE)
         except curses.error:
             pass
-        self.put(s, y, x + 2, [(" " + title + " ", self.CYAN | curses.A_BOLD | (curses.A_REVERSE if chosen else 0))], w - 4)
+        self.put(s, y, x + 2, [(" " + title + " ", self.CHOSEN if chosen else self.CYAN | curses.A_BOLD)], w - 4)
         return y + 1, x + 2, h - 2, w - 4
 
     def status_parts(self, line):
@@ -965,8 +969,9 @@ class Screen:
         self.put(s, 2, 13, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], W - 14)
         # Data that changed is drawn on a cleared screen (owner 2026-12-05: characters of earlier packets stayed in
         # the scanner's panel): curses then redraws every cell, not only those it believes changed.
-        if (updated, scan_t) != getattr(self, "drawn", None):
-            self.drawn = (updated, scan_t)
+        # (And once a minute whatever changed: anything written to the console behind curses' back goes.)
+        if (updated, scan_t) != getattr(self, "drawn", None) or now - getattr(self, "cleared", 0) >= 60:
+            self.drawn, self.cleared = (updated, scan_t), now
             s.clearok(True)
         note = ("data " + time.strftime("%H:%M:%S", time.localtime(updated))) if updated else "reading..."
         # (Old data says so in red: a refresh that hangs no longer looks current.)
@@ -1137,6 +1142,12 @@ monitor() {
         # No screen blanking; UTF-8 mode on; the frames in Unicode box-drawing characters (every console
         # font has them), not the terminal's VT100 line set.
         setterm --blank 0 --powerdown 0 2>/dev/null || true
+        # A clean screen after a boot (owner 2026-12-05: the boot's messages stayed between the panels): the
+        # kernel's messages no longer on the console, the boot's own status lines waited out (at most 90 s,
+        # within the watchdog's 180), then the screen cleared.
+        dmesg -n 1 2>/dev/null || true
+        timeout 90 systemctl is-system-running --wait >/dev/null 2>&1 || true
+        printf '\033[H\033[2J\033[3J'
         printf '\033%%G'; palette
         # Not exec'd: a screen that cannot start (a curses error, a file not written) falls back to the
         # plain-text one below instead of a blank screen restarted every 10 s (review 2026-11-23).
