@@ -440,11 +440,11 @@ monitor_py() {
     cat <<'VAULT_MONITOR_PY'
 #!/usr/bin/env python3
 # The vault's always-on screen (owner 2026-11-23: a real screen, with curses): the vault, the network
-# and the world scanner in framed panels, drawn in place (nothing scrolls), the clock every second,
+# and the world scanner in framed panels, drawn in place (the atoms and the scanner scroll: Tab, arrows), the clock every second,
 # the data every minute. Written by vault.sh monitor and run by neon-vault-monitor.service on tty1 as
 # root. Read only: Status's lines (vault.sh status), the electrode's public explorer data, and the
-# world scanner's newest packets through the vault's SSH key (neon-epoch-remote.sh scan). Nothing on
-# it takes input.
+# world scanner's newest packets through the vault's SSH key (neon-epoch-remote.sh scan). Its keys
+# only scroll the two lists.
 import ctypes
 import curses
 import json
@@ -853,6 +853,42 @@ class Screen:
         # muted grey of notes, magenta MeshCore's. Set after curses has started (it may reset the palette).
         self.MUTED = self.BLUE | curses.A_BOLD
         set_palette()
+        # The two lists scroll (owner 2026-12-05): Tab chooses which one the arrow keys, Page Up/Down, Home and
+        # End move; the chosen one's title is drawn reversed. Each list's first lines (the column heads, the
+        # scanner's count) stay. `rows`: how many of its lines a list showed at the last frame.
+        self.focus, self.off, self.rows, self.panels = "scan", {"atoms": 0, "scan": 0}, {"atoms": 1, "scan": 1}, []
+
+    def key(self, k):
+        """A key on the monitor's screen: only what it shows moves, nothing else can be done there."""
+        if k in (9, curses.KEY_BTAB):
+            if len(self.panels) > 1:
+                self.focus = self.panels[(self.panels.index(self.focus) + 1) % len(self.panels)] if self.focus in self.panels else self.panels[0]
+            return
+        if self.focus not in self.panels:
+            if not self.panels:
+                return
+            self.focus = self.panels[0]
+        page = max(1, self.rows[self.focus] - 1)
+        step = {curses.KEY_UP: -1, curses.KEY_DOWN: 1, ord("k"): -1, ord("j"): 1,
+                curses.KEY_PPAGE: -page, curses.KEY_NPAGE: page, ord(" "): page}.get(k)
+        if step is not None:
+            self.off[self.focus] = max(0, self.off[self.focus] + step)
+        elif k == curses.KEY_HOME:
+            self.off[self.focus] = 0
+        elif k == curses.KEY_END:
+            self.off[self.focus] = 10 ** 6   # (brought back to the last page when drawn)
+
+    def listing(self, name, y, x, h, w, title, lines, fixed):
+        """A framed list that scrolls: its `fixed` first lines stay, the rest from the panel's offset."""
+        head, rest = lines[:fixed], lines[fixed:]
+        vis = max(0, h - 2 - len(head))
+        off = self.off[name] = max(0, min(self.off[name], len(rest) - vis))
+        self.rows[name] = max(1, vis)
+        if len(rest) > vis > 0:
+            title += f"  {off + 1}-{off + vis} of {len(rest)}"
+        iy, ix, ih, iw = self.box(y, x, h, w, title, name == self.focus and len(self.panels) > 1)
+        for i, parts in enumerate((head + rest[off:off + vis])[:ih]):
+            self.put(self.scr, iy + i, ix, parts, iw)
 
     def put(self, win, y, x, parts, w):
         """`parts`: [(text, attr)], cut to `w` columns at (y, x)."""
@@ -867,8 +903,8 @@ class Screen:
             x += tw(t)
             w -= tw(t)
 
-    def box(self, y, x, h, w, title):
-        """A framed panel; returns its inner area (y, x, h, w)."""
+    def box(self, y, x, h, w, title, chosen=False):
+        """A framed panel; returns its inner area (y, x, h, w). `chosen`: the list Tab has chosen."""
         if h < 3 or w < 6:
             return y, x, 0, 0
         s = self.scr
@@ -889,7 +925,7 @@ class Screen:
             s.attroff(self.BLUE)
         except curses.error:
             pass
-        self.put(s, y, x + 2, [(" " + title + " ", self.CYAN | curses.A_BOLD)], w - 4)
+        self.put(s, y, x + 2, [(" " + title + " ", self.CYAN | curses.A_BOLD | (curses.A_REVERSE if chosen else 0))], w - 4)
         return y + 1, x + 2, h - 2, w - 4
 
     def status_parts(self, line):
@@ -940,7 +976,8 @@ class Screen:
         self.put(s, 0, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.MUTED)], tw(note))
         top = 4
         split = W >= 120
-        lw = (W * 3) // 5 if split else W
+        # The scanner the wider (owner 2026-12-05): the left two fifths, as much as the atoms' columns need.
+        lw = min(W - 40, max(82, (W * 2) // 5)) if split else W
         rw = W - lw
         # Left: the vault (Status, the machine, the posting log), the network, the atoms.
         vlines = [self.status_parts(line) for line in status]
@@ -962,15 +999,17 @@ class Screen:
         for i, parts in enumerate(nlines[:ih]):
             self.put(s, iy + i, ix, parts, iw)
         y += nh
+        panels = []
         if H - y >= 3:
-            iy, ix, ih, iw = self.box(y, 0, H - y, lw, "ATOMS")
-            for i, parts in enumerate(self.safe(self.atom_lines, ex, iw)[:ih]):
-                self.put(s, iy + i, ix, parts, iw)
+            panels.append("atoms")
+            lines = self.safe(self.atom_lines, ex, lw - 4)
+            self.listing("atoms", y, 0, H - y, lw, "ATOMS", lines, 1 if len(lines) > 1 else 0)
         # Right: the world scanner.
         if split:
-            iy, ix, ih, iw = self.box(top, lw, H - top, rw, "WORLD SCANNER")
-            for i, parts in enumerate(self.safe(self.scan_lines, scan, scan_err, iw)[:ih]):
-                self.put(s, iy + i, ix, parts, iw)
+            panels.append("scan")
+            lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
+            self.listing("scan", top, lw, H - top, rw, "WORLD SCANNER", lines, 1)
+        self.panels = panels
         s.refresh()
 
     def safe(self, lines, *args):
@@ -1069,11 +1108,14 @@ def main(scr):
             if why not in told and len(told) < 50:
                 told.add(why)
                 print("vault monitor: drawing failed:", why, file=sys.stderr, flush=True)
-        # A key does nothing; a resize is drawn at once.
+        # Tab and the arrow keys scroll the lists (Screen.key); a resize is drawn at once.
         try:
-            scr.getch()
+            k = scr.getch()
         except curses.error:
             time.sleep(1)
+            continue
+        if k != -1:
+            screen.key(k)
 
 
 if __name__ == "__main__":
@@ -1329,7 +1371,7 @@ menu() {
                 whiptail --title "Posting" --scrolltext --textbox /tmp/vault-log 22 78 || true ;;
             log) journalctl -u neon-post -n 300 -o short-iso --no-pager > /tmp/vault-log 2>&1 || true; whiptail --title "Posting log" --scrolltext --textbox /tmp/vault-log 22 78 || true ;;
             update) clear; "$0" update > /tmp/vault-update 2>&1 || true; whiptail --title "Update" --scrolltext --textbox /tmp/vault-update 20 78 || true ;;
-            monitor) whiptail --msgbox "The monitor runs on the first screen all the time: Alt+F1 shows it, Alt+F2 comes back here. Nothing can be typed there." 10 60 || true ;;
+            monitor) whiptail --msgbox "The monitor runs on the first screen all the time: Alt+F1 shows it, Alt+F2 comes back here. There Tab chooses the atoms or the world scanner, and the arrow keys, Page Up/Down, Home and End scroll it; nothing else can be done there." 12 64 || true ;;
             auto) if systemctl is-enabled -q neon-vault-update.timer 2>/dev/null; then
                     whiptail --yesno "Turn automatic updates off? Updates are then only installed with Update." 9 70 && as_root systemctl disable --now neon-vault-update.timer || true
                 elif [ ! -f /etc/systemd/system/neon-vault-update.timer ]; then
