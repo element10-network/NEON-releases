@@ -407,6 +407,25 @@ LOGO2='│││╯││││'
 LOGO3='││╰ ╰╯││'
 # The rounded corners only when the console's font has them (setfont's map of it lists U+256D);
 # otherwise the square ones every console font has (owner 2026-11-23: no boxes or diamonds).
+# The console in the panel's Neon Pro colours (Orange, dark; owner 2026-12-05): its 16 colours redefined, on
+# the Linux console only (the monitor's Python screen sets the same, its PALETTE). 0 the page, 7 the text,
+# 4 the lines, 8 and 12 the muted grey, 6 and 14 the accent, 5 and 13 MeshCore's, 1/2/3 the status colours.
+VAULT_PALETTE="0:1b1c1f 1:f87171 2:4ade80 3:fb923c 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 8:9a9fa6 9:f87171 10:4ade80 11:fb923c 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
+palette() {
+    [ "${TERM:-}" = linux ] || return 0
+    for e in $VAULT_PALETTE; do printf '\033]P%x%s' "${e%%:*}" "${e#*:}"; done
+}
+# whiptail (newt) in the same colours: flat dark panes framed in the line colour, the item and button
+# chosen in the accent, fields on the line colour.
+NEWT_COLORS='root=lightgray,black roottext=gray,black helpline=gray,black shadow=black,black
+border=blue,black window=lightgray,black title=brightcyan,black
+button=lightgray,black actbutton=black,cyan compactbutton=lightgray,black
+checkbox=lightgray,black actcheckbox=black,cyan label=lightgray,black
+listbox=lightgray,black actlistbox=black,cyan sellistbox=brightcyan,black actsellistbox=black,cyan
+textbox=lightgray,black acttextbox=black,cyan entry=white,blue disentry=gray,blue
+emptyscale=,blue fullscale=,cyan'
+export NEWT_COLORS
+
 logo_for_console() {
     map="$TMP/fontmap"
     if setfont -ou "$map" 2>/dev/null && grep -qi 'U+256d' "$map"; then :; else
@@ -475,8 +494,13 @@ def clean(s):
     s = str(s)
     # Printable characters only (no controls, format or line separators, unassigned ones), and no
     # variation selectors (an emoji's VS16 is drawn as a column of its own on some consoles).
-    return "".join(" " if c in "\t\n\r" else c for c in s
-                   if c in "\t\n\r" or (c.isprintable() and not 0xFE00 <= ord(c) <= 0xFE0F))
+    s = "".join(" " if c in "\t\n\r" else c for c in s
+                if c in "\t\n\r" or (c.isprintable() and not 0xFE00 <= ord(c) <= 0xFE0F))
+    # One column for every character, as the console draws it (owner 2026-12-05: characters of earlier packets
+    # stayed in the scanner's panel). The console draws an emoji, and many other wide characters, in one column
+    # where curses counts two, so the two lost track of what is on the screen: those, and anything past the
+    # Basic Multilingual Plane, as "?"; combining marks (no column of their own) left out.
+    return "".join("?" if ord(c) > 0xFFFF or cwidth(c) == 2 else c for c in s if cwidth(c) or ord(c) > 0xFFFF)
 
 
 def cwidth(c):
@@ -775,6 +799,23 @@ def resume_output():
         pass
 
 
+# The panel's Neon Pro (Orange, dark) on the console (owner 2026-12-05), as vault.sh's palette: index (the
+# console's 16 colours; bold draws the bright 8-15) and RRGGBB.
+PALETTE = "0:1b1c1f 1:f87171 2:4ade80 3:fb923c 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 " \
+          "8:9a9fa6 9:f87171 10:4ade80 11:fb923c 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
+
+
+def set_palette():
+    """The console's colours (only on the Linux console: another terminal keeps its own)."""
+    if os.environ.get("TERM") != "linux":
+        return
+    try:
+        os.write(sys.stdout.fileno(), "".join(f"\033]P{int(i):x}{c}" for i, c in
+                                              (e.split(":") for e in PALETTE.split())).encode())
+    except OSError:
+        pass
+
+
 class Screen:
     def __init__(self, scr, data):
         self.scr, self.data, self.logo = scr, data, logo()
@@ -786,9 +827,13 @@ class Screen:
         except curses.error:
             bg = curses.COLOR_BLACK
         for i, c in enumerate((curses.COLOR_CYAN, curses.COLOR_GREEN, curses.COLOR_RED,
-                               curses.COLOR_YELLOW, curses.COLOR_WHITE, curses.COLOR_BLUE), 1):
+                               curses.COLOR_YELLOW, curses.COLOR_WHITE, curses.COLOR_BLUE, curses.COLOR_MAGENTA), 1):
             curses.init_pair(i, c, bg)
-        self.CYAN, self.GREEN, self.RED, self.YELLOW, self.WHITE, self.BLUE = (curses.color_pair(i) for i in range(1, 7))
+        self.CYAN, self.GREEN, self.RED, self.YELLOW, self.WHITE, self.BLUE, self.MAGENTA = (curses.color_pair(i) for i in range(1, 8))
+        # The console in the panel's Neon Pro colours (PALETTE): cyan the accent, blue the lines, bold blue the
+        # muted grey of notes, magenta MeshCore's. Set after curses has started (it may reset the palette).
+        self.MUTED = self.BLUE | curses.A_BOLD
+        set_palette()
 
     def put(self, win, y, x, parts, w):
         """`parts`: [(text, attr)], cut to `w` columns at (y, x)."""
@@ -863,12 +908,17 @@ class Screen:
         self.put(s, 0, 13, [("vault", curses.A_BOLD), ("  " + host, 0)], W - 14)
         self.put(s, 1, 13, [(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(now)), 0)], W - 14)
         self.put(s, 2, 13, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], W - 14)
+        # Data that changed is drawn on a cleared screen (owner 2026-12-05: characters of earlier packets stayed in
+        # the scanner's panel): curses then redraws every cell, not only those it believes changed.
+        if (updated, scan_t) != getattr(self, "drawn", None):
+            self.drawn = (updated, scan_t)
+            s.clearok(True)
         note = ("data " + time.strftime("%H:%M:%S", time.localtime(updated))) if updated else "reading..."
         # (Old data says so in red: a refresh that hangs no longer looks current.)
         stale = updated and now - updated > 3 * EVERY
         if stale:
             note += " (old)"
-        self.put(s, 0, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.BLUE)], tw(note))
+        self.put(s, 0, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.MUTED)], tw(note))
         top = 4
         split = W >= 120
         lw = (W * 3) // 5 if split else W
@@ -880,7 +930,7 @@ class Screen:
         if log:
             vlines.append([("Posting log  ", curses.A_BOLD), (log, 0)])
         if not vlines:
-            vlines = [[("reading...", self.BLUE)]]
+            vlines = [[("reading...", self.MUTED)]]
         # (The vault's own panel first: the network and the atoms give way on a short screen.)
         vh = max(3, min(len(vlines) + 2, H - top - 3))
         iy, ix, ih, iw = self.box(top, 0, vh, lw, "VAULT")
@@ -913,7 +963,7 @@ class Screen:
 
     def network_lines(self, ex, err):
         if not ex:
-            return [[(err or "reading...", self.RED if err else self.BLUE)]]
+            return [[(err or "reading...", self.RED if err else self.MUTED)]]
         f = ex.get("figures") or {}
 
         def n(v):
@@ -955,9 +1005,9 @@ class Screen:
 
     def scan_lines(self, scan, scan_err, w):
         if scan is None:
-            return [[(scan_err or "nothing yet", self.RED if scan_err else self.BLUE)]]
+            return [[(scan_err or "nothing yet", self.RED if scan_err else self.MUTED)]]
         now_ms = time.time() * 1000
-        out = [[(f"{len(scan)} packets, newest {ago(scan[0].get('t'), now_ms) if scan else '?'} ago", self.BLUE)]]
+        out = [[(f"{len(scan)} packets, newest {ago(scan[0].get('t'), now_ms) if scan else '?'} ago", self.MUTED)]]
         kinds = {"text": "text", "position": "pos", "nodeinfo": "node", "telemetry": "tele", "advert": "advert"}
         for i in scan:
             mc = clean(i.get("net")) == "meshcore"
@@ -966,10 +1016,10 @@ class Screen:
             k = kinds.get(clean(i.get("kind")), clean(i.get("kind")))
             heard = int(num(i.get("heard")))
             text = clean(i.get("text"))
-            parts = [(hm + " ", 0), ("MC " if mc else "MT ", (self.YELLOW if mc else self.CYAN) | curses.A_BOLD),
-                     (pad(who, 16) + " ", 0), (pad(k, 7), self.BLUE)]
+            parts = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
+                     (pad(who, 16) + " ", 0), (pad(k, 7), self.MUTED)]
             if heard > 1:
-                parts.append((f"x{heard} ", self.BLUE))
+                parts.append((f"x{heard} ", self.MUTED))
             if text:
                 parts.append((text, 0))
             out.append(parts)
@@ -1026,7 +1076,7 @@ monitor() {
         # No screen blanking; UTF-8 mode on; the frames in Unicode box-drawing characters (every console
         # font has them), not the terminal's VT100 line set.
         setterm --blank 0 --powerdown 0 2>/dev/null || true
-        printf '\033%%G'
+        printf '\033%%G'; palette
         # Not exec'd: a screen that cannot start (a curses error, a file not written) falls back to the
         # plain-text one below instead of a blank screen restarted every 10 s (review 2026-11-23).
         started=$(date +%s)
@@ -1047,7 +1097,7 @@ monitor() {
     # No cursor, no screen blanking, no keys (no Ctrl+C, Ctrl+S or echo): an always-on screen.
     # (UTF-8 mode on: a byte from the electrode's text that would be a control in the console's
     # other mode is then only part of a character, review 2026-11-19.)
-    printf '\033%%G\033[?25l'; setterm --blank 0 --powerdown 0 2>/dev/null || true
+    printf '\033%%G\033[?25l'; palette; setterm --blank 0 --powerdown 0 2>/dev/null || true
     stty -isig -ixon -icanon -echo 2>/dev/null || true
     logo_for_console
     while :; do
@@ -1234,6 +1284,7 @@ monitor_top() {
 # ---- menu ----
 menu() {
     command -v whiptail >/dev/null || die "whiptail missing (vault-setup.sh installs it)"
+    palette; clear
     while :; do
         c=$(whiptail --title "NEON vault" --notags --cancel-button "Shell" --menu \
             "$(hostname) · $(date -u '+%Y-%m-%d %H:%M UTC') · release $(cat "$HOME_DIR/version" 2>/dev/null || echo none)" 20 72 11 \
