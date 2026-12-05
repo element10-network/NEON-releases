@@ -405,12 +405,10 @@ MONITOR_EVERY=60
 LOGO1='╭╮╭╮╭╮╭╮'
 LOGO2='│││╯││││'
 LOGO3='││╰ ╰╯││'
-# The rounded corners only when the console's font has them (setfont's map of it lists U+256D);
-# otherwise the square ones every console font has (owner 2026-11-23: no boxes or diamonds).
 # The console in the panel's Neon Pro colours (Orange, dark; owner 2026-12-05): its 16 colours redefined, on
 # the Linux console only (the monitor's Python screen sets the same, its PALETTE). 0 the page, 7 the text,
 # 4 the lines, 8 and 12 the muted grey, 6 and 14 the accent, 5 and 13 MeshCore's, 1/2/3 the status colours.
-VAULT_PALETTE="0:1b1c1f 1:f87171 2:4ade80 3:fb923c 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 8:9a9fa6 9:f87171 10:4ade80 11:fb923c 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
+VAULT_PALETTE="0:1b1c1f 1:ff6b88 2:4ade80 3:fbbf24 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 8:9a9fa6 9:ff6b88 10:4ade80 11:fbbf24 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
 palette() {
     [ "${TERM:-}" = linux ] || return 0
     for e in $VAULT_PALETTE; do printf '\033]P%x%s' "${e%%:*}" "${e#*:}"; done
@@ -426,6 +424,8 @@ textbox=lightgray,black acttextbox=black,cyan entry=white,blue disentry=gray,blu
 emptyscale=,blue fullscale=,cyan'
 export NEWT_COLORS
 
+# The rounded corners only when the console's font has them (setfont's map of it lists U+256D);
+# otherwise the square ones every console font has (owner 2026-11-23: no boxes or diamonds).
 logo_for_console() {
     map="$TMP/fontmap"
     if setfont -ou "$map" 2>/dev/null && grep -qi 'U+256d' "$map"; then :; else
@@ -445,6 +445,7 @@ monitor_py() {
 # root. Read only: Status's lines (vault.sh status), the electrode's public explorer data, and the
 # world scanner's newest packets through the vault's SSH key (neon-epoch-remote.sh scan). Nothing on
 # it takes input.
+import ctypes
 import curses
 import json
 import locale
@@ -491,7 +492,9 @@ def clean(s):
     """Text from elsewhere, as one line without control or format characters."""
     if s is None:
         return ""
-    s = str(s)
+    # Accents written as a letter and a combining mark joined into one character first (review 2026-12-05: the
+    # mark alone is left out below).
+    s = unicodedata.normalize("NFC", str(s))
     # Printable characters only (no controls, format or line separators, unassigned ones), and no
     # variation selectors (an emoji's VS16 is drawn as a column of its own on some consoles).
     s = "".join(" " if c in "\t\n\r" else c for c in s
@@ -503,7 +506,23 @@ def clean(s):
     return "".join("?" if ord(c) > 0xFFFF or cwidth(c) == 2 else c for c in s if cwidth(c) or ord(c) > 0xFFFF)
 
 
+_wcwidth = []
+
+
 def cwidth(c):
+    """The columns curses gives `c`: glibc's wcwidth, which ncurses itself uses (review 2026-12-05: Python's East Asian
+    Width differs on some, Hangul jamo and the Yijing and circled-number symbols, and the screen came apart again).
+    Python's own tables only when the locale is not UTF-8 (wcwidth then knows no character past ASCII)."""
+    if not _wcwidth:
+        try:
+            libc = ctypes.CDLL(None)
+            libc.wcwidth.argtypes, libc.wcwidth.restype = [ctypes.c_wchar], ctypes.c_int
+            _wcwidth.append(libc.wcwidth if libc.wcwidth("\u00e9") == 1 else None)
+        except (OSError, AttributeError):
+            _wcwidth.append(None)
+    if _wcwidth[0] is not None and ord(c) <= 0xFFFF:
+        n = _wcwidth[0](c)
+        return 2 if n < 0 else n
     if unicodedata.category(c) in ("Mn", "Me") or unicodedata.combining(c):
         return 0
     return 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1
@@ -801,8 +820,8 @@ def resume_output():
 
 # The panel's Neon Pro (Orange, dark) on the console (owner 2026-12-05), as vault.sh's palette: index (the
 # console's 16 colours; bold draws the bright 8-15) and RRGGBB.
-PALETTE = "0:1b1c1f 1:f87171 2:4ade80 3:fb923c 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 " \
-          "8:9a9fa6 9:f87171 10:4ade80 11:fb923c 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
+PALETTE = "0:1b1c1f 1:ff6b88 2:4ade80 3:fbbf24 4:3d4046 5:ffb3a1 6:ff6b49 7:e3e5e8 " \
+          "8:9a9fa6 9:ff6b88 10:4ade80 11:fbbf24 12:9a9fa6 13:ffb3a1 14:ff6b49 15:ffffff"
 
 
 def set_palette():
@@ -939,7 +958,7 @@ class Screen:
         y = top + vh
         nlines = self.safe(self.network_lines, ex, ex_err)
         nh = min(len(nlines) + 2, max(3, H - y - 3))
-        iy, ix, ih, iw = self.box(y, 0, nh, lw, "NETWORK  " + (ex_host or ""))
+        iy, ix, ih, iw = self.box(y, 0, nh, lw, "NETWORK  " + clean(ex_host))
         for i, parts in enumerate(nlines[:ih]):
             self.put(s, iy + i, ix, parts, iw)
         y += nh
@@ -1285,7 +1304,12 @@ monitor_top() {
 menu() {
     command -v whiptail >/dev/null || die "whiptail missing (vault-setup.sh installs it)"
     palette; clear
+    # The release this menu was started with. A newer one installed (by Update here, or the automatic
+    # updates' timer) replaces vault.sh, but a running menu goes on with the copy it read: it starts again
+    # with the new one (owner 2026-12-05: a menu open since before 0.11.5 still said "Update tools").
+    menu_release=$(cat "$HOME_DIR/version" 2>/dev/null || echo none)
     while :; do
+        [ "$(cat "$HOME_DIR/version" 2>/dev/null || echo none)" = "$menu_release" ] || { rm -rf "$TMP"; exec "$HOME_DIR/vault.sh" menu; }
         c=$(whiptail --title "NEON vault" --notags --cancel-button "Shell" --menu \
             "$(hostname) · $(date -u '+%Y-%m-%d %H:%M UTC') · release $(cat "$HOME_DIR/version" 2>/dev/null || echo none)" 20 72 11 \
             status "Status" \
