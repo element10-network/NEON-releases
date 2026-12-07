@@ -550,6 +550,10 @@ def cut(s, w):
     return "".join(out)
 
 
+# The packets' column: a time, the network, the sender, the kind and how many atoms heard it, all the same length.
+PACKET_W = 6 + 3 + 17 + 7 + 4
+
+
 def wrap(s, w):
     """`s` in lines of at most `w` columns, broken at spaces (a word longer than a line, where it must)."""
     lines, cur = [], ""
@@ -984,7 +988,9 @@ class Screen:
         s = self.scr
         s.erase()
         H, W = s.getmaxyx()
-        if H < 10 or W < 40:
+        # An empty line above everything (owner 2026-12-07).
+        T = 1
+        if H < 10 + T or W < 40:   # (the vault's and the network's boxes under the header, review 2026-12-07)
             self.put(s, 0, 0, [("screen too small", self.RED)], W - 1)
             s.refresh()
             return
@@ -997,10 +1003,10 @@ class Screen:
         # The header: the logo, the machine's name and the time.
         host = clean(os.uname().nodename)
         for i, row in enumerate(self.logo):
-            self.put(s, i, 1, [(row, self.CYAN | curses.A_BOLD)], 10)
-        self.put(s, 0, 13, [("vault", curses.A_BOLD), ("  " + host, 0)], W - 14)
-        self.put(s, 1, 13, [(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(now)), 0)], W - 14)
-        self.put(s, 2, 13, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], W - 14)
+            self.put(s, T + i, 1, [(row, self.CYAN | curses.A_BOLD)], 10)
+        self.put(s, T, 13, [("vault", curses.A_BOLD), ("  " + host, 0)], W - 14)
+        self.put(s, T + 1, 13, [(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(now)), 0)], W - 14)
+        self.put(s, T + 2, 13, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], W - 14)
         # Data that changed is drawn on a cleared screen (owner 2026-12-05: characters of earlier packets stayed in
         # the scanner's panel): curses then redraws every cell, not only those it believes changed.
         # (And once a minute whatever changed: anything written to the console behind curses' back goes.)
@@ -1012,8 +1018,8 @@ class Screen:
         stale = updated and now - updated > 3 * EVERY
         if stale:
             note += " (old)"
-        self.put(s, 0, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.MUTED)], tw(note))
-        top = 4
+        self.put(s, T, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.MUTED)], tw(note))
+        top = T + 4
         split = W >= 120
         # The scanner the wider (owner 2026-12-05): the left two fifths, as much as the atoms' columns need.
         lw = min(W - 40, max(82, (W * 2) // 5)) if split else W
@@ -1039,17 +1045,29 @@ class Screen:
             self.put(s, iy + i, ix, parts, iw)
         y += nh
         # Which lists show, before drawing them: the chosen one's title is coloured in this same frame.
-        self.panels = (["atoms"] if H - y >= 3 else []) + (["msgs", "scan"] if split else [])
+        # (Stacked on a short screen, the packets' box can be too low to draw: not chosen then, review 2026-12-07.)
+        side = split and rw - (PACKET_W + 4) >= 50
+        mh = max(3, (H - top + 1) // 2)
+        self.panels = (["atoms"] if H - y >= 3 else []) + (["msgs"] if split else []) \
+            + (["scan"] if split and (side or H - top - mh >= 3) else [])
         if H - y >= 3:
             lines = self.safe(self.atom_lines, ex, lw - 4)
             self.listing("atoms", y, 0, H - y, lw, "ATOMS", lines, 1 if len(lines) > 1 else 0)
         # Right: the world scanner, its messages over its other packets (the messages the larger half).
         if split:
-            mh = max(3, (H - top + 1) // 2)
-            lines = self.safe(self.msg_lines, scan, scan_err, rw - 4)
-            self.listing("msgs", top, lw, mh, rw, "WORLD SCANNER: MESSAGES", lines, 1)
-            lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
-            self.listing("scan", top + mh, lw, H - top - mh, rw, "WORLD SCANNER: PACKETS", lines, 1)
+            # Side by side (owner 2026-12-07): the packets, every line as long, a narrow column at the right, the
+            # messages the rest; stacked only where the messages would get under 50 columns.
+            pw = PACKET_W + 4
+            if side:
+                lines = self.safe(self.msg_lines, scan, scan_err, rw - pw - 4)
+                self.listing("msgs", top, lw, H - top, rw - pw, "WORLD SCANNER: MESSAGES", lines, 1)
+                lines = self.safe(self.scan_lines, scan, scan_err, PACKET_W)
+                self.listing("scan", top, W - pw, H - top, pw, "PACKETS", lines, 1)
+            else:
+                lines = self.safe(self.msg_lines, scan, scan_err, rw - 4)
+                self.listing("msgs", top, lw, mh, rw, "WORLD SCANNER: MESSAGES", lines, 1)
+                lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
+                self.listing("scan", top + mh, lw, H - top - mh, rw, "WORLD SCANNER: PACKETS", lines, 1)
         s.refresh()
 
     def safe(self, lines, *args):
@@ -1136,13 +1154,10 @@ class Screen:
             hm = time.strftime("%H:%M", time.localtime(num(i.get("t")) / 1000))
             k = kinds.get(clean(i.get("kind")), clean(i.get("kind")))
             heard = int(num(i.get("heard")))
-            text = clean(i.get("text"))
             parts = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
                      (pad(who, 16) + " ", 0), (pad(k, 7), self.MUTED)]
             if heard > 1:
-                parts.append((f"x{heard} ", self.MUTED))
-            if text:
-                parts.append((text, 0))
+                parts.append((f"x{heard}", self.MUTED))
             out.append(parts)
         return out
 
