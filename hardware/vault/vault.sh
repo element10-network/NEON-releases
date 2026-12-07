@@ -550,6 +550,28 @@ def cut(s, w):
     return "".join(out)
 
 
+def wrap(s, w):
+    """`s` in lines of at most `w` columns, broken at spaces (a word longer than a line, where it must)."""
+    lines, cur = [], ""
+    for word in s.split():
+        while tw(word) > w:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            part = cut(word, w)
+            lines.append(part)
+            word = word[len(part):]
+        if not word:
+            continue
+        if cur and tw(cur) + 1 + tw(word) > w:
+            lines.append(cur)
+            cur = ""
+        cur = cur + " " + word if cur else word
+    if cur:
+        lines.append(cur)
+    return lines or [""]
+
+
 def col(s, w):
     """A table column: cut one short of its width, so the next always has a space before it."""
     return pad(s, w - 1) + " "
@@ -866,10 +888,12 @@ class Screen:
         curses.init_pair(8, curses.COLOR_WHITE, curses.COLOR_CYAN)
         self.CHOSEN = curses.color_pair(8) | curses.A_BOLD
         set_palette()
-        # The two lists scroll (owner 2026-12-05): Tab chooses which one the arrow keys, Page Up/Down, Home and
+        # The lists scroll (owner 2026-12-05): Tab chooses which one the arrow keys, Page Up/Down, Home and
         # End move; the chosen one's title is white on the accent (CHOSEN). Each list's first lines (the column heads, the
         # scanner's count) stay. `rows`: how many of its lines a list showed at the last frame.
-        self.focus, self.off, self.rows, self.panels = "scan", {"atoms": 0, "scan": 0}, {"atoms": 1, "scan": 1}, []
+        # The scanner in two (owner 2026-12-07: the technical packets pushed every message out): its messages on
+        # top, wrapped to be read whole, its other packets under them.
+        self.focus, self.off, self.rows, self.panels = "msgs", {"atoms": 0, "msgs": 0, "scan": 0}, {"atoms": 1, "msgs": 1, "scan": 1}, []
 
     def key(self, k):
         """A key on the monitor's screen: only what it shows moves, nothing else can be done there."""
@@ -1015,14 +1039,17 @@ class Screen:
             self.put(s, iy + i, ix, parts, iw)
         y += nh
         # Which lists show, before drawing them: the chosen one's title is coloured in this same frame.
-        self.panels = (["atoms"] if H - y >= 3 else []) + (["scan"] if split else [])
+        self.panels = (["atoms"] if H - y >= 3 else []) + (["msgs", "scan"] if split else [])
         if H - y >= 3:
             lines = self.safe(self.atom_lines, ex, lw - 4)
             self.listing("atoms", y, 0, H - y, lw, "ATOMS", lines, 1 if len(lines) > 1 else 0)
-        # Right: the world scanner.
+        # Right: the world scanner, its messages over its other packets (the messages the larger half).
         if split:
+            mh = max(3, (H - top + 1) // 2)
+            lines = self.safe(self.msg_lines, scan, scan_err, rw - 4)
+            self.listing("msgs", top, lw, mh, rw, "WORLD SCANNER: MESSAGES", lines, 1)
             lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
-            self.listing("scan", top, lw, H - top, rw, "WORLD SCANNER", lines, 1)
+            self.listing("scan", top + mh, lw, H - top - mh, rw, "WORLD SCANNER: PACKETS", lines, 1)
         s.refresh()
 
     def safe(self, lines, *args):
@@ -1074,12 +1101,35 @@ class Screen:
                          + col(clean(a.get("version")) or "?", 10) + col(f"{num(a.get('photons_today')):.1f}", 9) + seen, 0)])
         return out
 
-    def scan_lines(self, scan, scan_err, w):
+    def msg_lines(self, scan, scan_err, w):
+        """The scanner's messages, each on as many lines as its text takes (under its time, network and sender)."""
         if scan is None:
             return [[(scan_err or "nothing yet", self.RED if scan_err else self.MUTED)]]
+        msgs = [i for i in scan if clean(i.get("kind")) == "text"]
+        now_ms = time.time() * 1000
+        out = [[(f"{len(msgs)} messages, newest {ago(msgs[0].get('t'), now_ms) + ' ago' if msgs else 'none yet'}", self.MUTED)]]
+        for i in msgs:
+            mc = clean(i.get("net")) == "meshcore"
+            who = clean(i.get("name")) or clean(i.get("from"))
+            hm = time.strftime("%H:%M", time.localtime(num(i.get("t")) / 1000))
+            chan = clean(i.get("channel"))
+            head = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
+                    (who, curses.A_BOLD)]
+            if chan:
+                head.append(("  " + chan, self.MUTED))
+            out.append(head)
+            for line in wrap(clean(i.get("text")), max(10, w - 6)):
+                out.append([("      " + line, 0)])
+        return out
+
+    def scan_lines(self, scan, scan_err, w):
+        """The scanner's other packets (positions, node info, telemetry, adverts), one a line."""
+        if scan is None:
+            return [[(scan_err or "nothing yet", self.RED if scan_err else self.MUTED)]]
+        scan = [i for i in scan if clean(i.get("kind")) != "text"]
         now_ms = time.time() * 1000
         out = [[(f"{len(scan)} packets, newest {ago(scan[0].get('t'), now_ms) if scan else '?'} ago", self.MUTED)]]
-        kinds = {"text": "text", "position": "pos", "nodeinfo": "node", "telemetry": "tele", "advert": "advert"}
+        kinds = {"position": "pos", "nodeinfo": "node", "telemetry": "tele", "advert": "advert"}
         for i in scan:
             mc = clean(i.get("net")) == "meshcore"
             who = clean(i.get("name")) or clean(i.get("from"))
@@ -1390,7 +1440,7 @@ menu() {
                 whiptail --title "Posting" --scrolltext --textbox /tmp/vault-log 22 78 || true ;;
             log) journalctl -u neon-post -n 300 -o short-iso --no-pager > /tmp/vault-log 2>&1 || true; whiptail --title "Posting log" --scrolltext --textbox /tmp/vault-log 22 78 || true ;;
             update) clear; "$0" update > /tmp/vault-update 2>&1 || true; whiptail --title "Update" --scrolltext --textbox /tmp/vault-update 20 78 || true ;;
-            monitor) whiptail --msgbox "The monitor runs on the first screen all the time: Alt+F1 shows it, Alt+F2 comes back here. There Tab chooses the atoms or the world scanner, and the arrow keys, Page Up/Down, Home and End scroll it; nothing else can be done there." 12 64 || true ;;
+            monitor) whiptail --msgbox "The monitor runs on the first screen all the time: Alt+F1 shows it, Alt+F2 comes back here. There Tab chooses the atoms, the messages or the world scanner's other packets, and the arrow keys, Page Up/Down, Home and End scroll it; nothing else can be done there." 12 64 || true ;;
             auto) if systemctl is-enabled -q neon-vault-update.timer 2>/dev/null; then
                     whiptail --yesno "Turn automatic updates off? Updates are then only installed with Update." 9 70 && as_root systemctl disable --now neon-vault-update.timer || true
                 elif [ ! -f /etc/systemd/system/neon-vault-update.timer ]; then
