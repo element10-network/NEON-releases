@@ -475,6 +475,43 @@ CACHE = "/run/neon-vault"
 EVERY = 60
 SCAN_EVERY = 120
 MAX_BYTES = 2_000_000
+# The scanner's messages the vault keeps itself (owner 2026-12-08: an electrode keeps them in memory only, and its
+# night's update emptied the list): the newest this many, on the SD card (they stay over the vault's restarts too).
+MESSAGES = f"{STATE}/scanner-messages.json"
+MESSAGES_KEPT = 500
+
+
+def load_messages():
+    try:
+        with open(MESSAGES, encoding="utf-8") as f:
+            got = json.load(f)
+        return [m for m in got if isinstance(m, dict)][:MESSAGES_KEPT] if isinstance(got, list) else []
+    except Exception:  # none yet, or unreadable: start afresh
+        return []
+
+
+def merge_messages(kept, items):
+    """The messages among `items` added to `kept` (one each: its time, sender and text), the newest first."""
+    def short(v):
+        return v[:2000] if isinstance(v, str) else v if isinstance(v, (int, float)) else None
+    out = {}
+    for m in kept + [i for i in items if i.get("kind") == "text"]:
+        m = {k: short(m.get(k)) for k in ("t", "net", "from", "name", "channel", "kind", "text")}
+        out[(num(m.get("t")), clean(m.get("from")), clean(m.get("text")))] = m
+    return sorted(out.values(), key=lambda m: -num(m.get("t")))[:MESSAGES_KEPT]
+
+
+def save_messages(msgs):
+    try:
+        fd, tmp = tempfile.mkstemp(dir=STATE, prefix=".scanner-messages.")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(msgs, f)
+        os.replace(tmp, MESSAGES)
+    except Exception:  # a full card: the screen goes on with them in memory
+        try:
+            os.unlink(tmp)
+        except Exception:
+            pass
 
 
 def conf(key):
@@ -574,6 +611,12 @@ def wrap(s, w):
     if cur:
         lines.append(cur)
     return lines or [""]
+
+
+@functools.lru_cache(maxsize=4096)
+def wrapped(s, w):
+    """wrap(), once per text and width (500 messages wrapped every frame took a Pi's second, review 2026-12-08)."""
+    return tuple(wrap(s, w))
 
 
 def col(s, w):
@@ -700,6 +743,9 @@ class Data:
         self.lock = threading.Lock()
         self.status, self.machine, self.log = [], [], ""
         self.explore, self.explore_err, self.explore_host = None, "", ""
+        # The kept messages apart from the electrode's last answer (None until the first): its errors still show
+        # beside them (review 2026-12-08: kept messages hid "no answer from the electrode").
+        self.messages = load_messages()
         self.scan, self.scan_t, self.scan_err = None, 0.0, ""
         self.updated = 0.0
 
@@ -732,6 +778,11 @@ class Data:
             got, scan_err = part(self.read_scan, (None, "could not read the answer"))
             scan_t = time.monotonic()
             if got is not None:
+                # The messages kept here with the new ones, the other packets as the electrode has them now.
+                msgs = merge_messages(self.messages, got)
+                if msgs != self.messages:
+                    self.messages = msgs
+                    save_messages(msgs)
                 scan = got
         with self.lock:
             self.status, self.machine, self.log = status, machine, log
@@ -998,7 +1049,7 @@ class Screen:
             d = self.data
             status, machine, log = list(d.status), list(d.machine), d.log
             ex, ex_err, ex_host = d.explore, d.explore_err, d.explore_host
-            scan, scan_t, updated, scan_err = d.scan, d.scan_t, d.updated, d.scan_err
+            scan, scan_t, updated, scan_err, kept = d.scan, d.scan_t, d.updated, d.scan_err, d.messages
         now = time.time()
         # The header: the logo, the machine's name and the time.
         host = clean(os.uname().nodename)
@@ -1059,12 +1110,12 @@ class Screen:
             # messages the rest; stacked only where the messages would get under 50 columns.
             pw = PACKET_W + 4
             if side:
-                lines = self.safe(self.msg_lines, scan, scan_err, rw - pw - 4)
+                lines = self.safe(self.msg_lines, kept, scan_err, rw - pw - 4)
                 self.listing("msgs", top, lw, H - top, rw - pw, "WORLD SCANNER: MESSAGES", lines, 1)
                 lines = self.safe(self.scan_lines, scan, scan_err, PACKET_W)
                 self.listing("scan", top, W - pw, H - top, pw, "PACKETS", lines, 1)
             else:
-                lines = self.safe(self.msg_lines, scan, scan_err, rw - 4)
+                lines = self.safe(self.msg_lines, kept, scan_err, rw - 4)
                 self.listing("msgs", top, lw, mh, rw, "WORLD SCANNER: MESSAGES", lines, 1)
                 lines = self.safe(self.scan_lines, scan, scan_err, rw - 4)
                 self.listing("scan", top + mh, lw, H - top - mh, rw, "WORLD SCANNER: PACKETS", lines, 1)
@@ -1119,24 +1170,28 @@ class Screen:
                          + col(clean(a.get("version")) or "?", 10) + col(f"{num(a.get('photons_today')):.1f}", 9) + seen, 0)])
         return out
 
-    def msg_lines(self, scan, scan_err, w):
-        """The scanner's messages, each on as many lines as its text takes (under its time, network and sender)."""
-        if scan is None:
+    def msg_lines(self, msgs, scan_err, w):
+        """The scanner's messages kept here, each on as many lines as its text takes (under its time, network and
+        sender); the electrode's error, if its last answer failed, beside their count."""
+        if not msgs:
             return [[(scan_err or "nothing yet", self.RED if scan_err else self.MUTED)]]
-        msgs = [i for i in scan if clean(i.get("kind")) == "text"]
         now_ms = time.time() * 1000
-        out = [[(f"{len(msgs)} messages, newest {ago(msgs[0].get('t'), now_ms) + ' ago' if msgs else 'none yet'}", self.MUTED)]]
+        out = [[(f"{len(msgs)} messages, newest {ago(msgs[0].get('t'), now_ms)} ago", self.MUTED)]
+               + ([("  " + scan_err, self.RED)] if scan_err else [])]
+        today = time.localtime()[:3]
         for i in msgs:
             mc = clean(i.get("net")) == "meshcore"
             who = clean(i.get("name")) or clean(i.get("from"))
-            hm = time.strftime("%H:%M", time.localtime(num(i.get("t")) / 1000))
+            # (An earlier day's with its date: kept over days now, review 2026-12-08.)
+            lt = time.localtime(num(i.get("t")) / 1000)
+            hm = time.strftime("%H:%M" if lt[:3] == today else "%d %b %H:%M", lt)
             chan = clean(i.get("channel"))
             head = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
                     (who, curses.A_BOLD)]
             if chan:
                 head.append(("  " + chan, self.MUTED))
             out.append(head)
-            for line in wrap(clean(i.get("text")), max(10, w - 6)):
+            for line in wrapped(clean(i.get("text")), max(10, w - 6)):
                 out.append([("      " + line, 0)])
         return out
 
@@ -1146,7 +1201,8 @@ class Screen:
             return [[(scan_err or "nothing yet", self.RED if scan_err else self.MUTED)]]
         scan = [i for i in scan if clean(i.get("kind")) != "text"]
         now_ms = time.time() * 1000
-        out = [[(f"{len(scan)} packets, newest {ago(scan[0].get('t'), now_ms) if scan else '?'} ago", self.MUTED)]]
+        out = [[(f"{len(scan)} packets, newest {ago(scan[0].get('t'), now_ms) if scan else '?'} ago", self.MUTED)]
+               + ([("  " + scan_err, self.RED)] if scan_err else [])]
         kinds = {"position": "pos", "nodeinfo": "node", "telemetry": "tele", "advert": "advert"}
         for i in scan:
             mc = clean(i.get("net")) == "meshcore"

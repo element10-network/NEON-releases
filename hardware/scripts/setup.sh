@@ -127,7 +127,7 @@ asset() {
 vle() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 # An older release is never installed from here: making an old release the newest cannot bring back
 # its unchecked scripts or fixed bugs. Raised with each stable release (the one before it).
-MIN_RELEASE=0.12.38
+MIN_RELEASE=0.12.39
 # The scripts run as root: unless a branch or tag is given (or the private source is used), they
 # come from the newest release's tag and must match the tree hash its signed scripts.txt names.
 # Every failure stops the install (a download that fails is not "an older release").
@@ -421,8 +421,9 @@ fi
 
 IP=$(hostname -I 2>/dev/null | cut -d' ' -f1)
 CODE=""
-# Not on the SD card's first start: the code is the password its owner wrote (not in a log).
-[ ! -f "$PREFIX/neond.toml" ] && [ -s "$PREFIX/setup-code" ] && [ "${NEON_FIRSTBOOT:-0}" != 1 ] && CODE=$(cat "$PREFIX/setup-code")
+# Not on the SD card's first start: the code is the password its owner wrote (not in a log). Also while a setup
+# begun is not saved yet (setup-pending: the panel still asks for the code, review 2026-12-08).
+{ [ ! -f "$PREFIX/neond.toml" ] || [ -f "$PREFIX/setup-pending" ]; } && [ -s "$PREFIX/setup-code" ] && [ "${NEON_FIRSTBOOT:-0}" != 1 ] && CODE=$(cat "$PREFIX/setup-code")
 cat <<EOF
 
 Neon is installed. Open the panel to finish the setup:
