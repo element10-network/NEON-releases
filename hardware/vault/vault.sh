@@ -1100,7 +1100,7 @@ class Screen:
         for i, parts in enumerate(vlines[:ih]):
             self.put(s, iy + i, ix, parts, iw)
         y = top + vh
-        nlines = self.safe(self.network_lines, ex, ex_err)
+        nlines = self.safe(self.network_lines, ex, ex_err, lw - 4)
         nh = min(len(nlines) + 2, max(3, H - y - 3))
         iy, ix, ih, iw = self.box(y, 0, nh, lw, "NETWORK  " + clean(ex_host))
         for i, parts in enumerate(nlines[:ih]):
@@ -1139,29 +1139,31 @@ class Screen:
         except Exception as e:
             return [[("could not draw this (" + clean(type(e).__name__) + ")", self.RED)]]
 
-    def network_lines(self, ex, err):
+    def network_lines(self, ex, err, w):
         if not ex:
             return [[(err or "reading...", self.RED if err else self.MUTED)]]
         f = ex.get("figures") or {}
+
+        def field(label, text):
+            """A label and its text wrapped under the text's start (owner 2026-12-09: the Connected line was cut)."""
+            lines = wrapped(text, max(10, w - 13))
+            return [[(pad(label, 13), curses.A_BOLD), (lines[0], 0)]] + [[(" " * 13 + line, 0)] for line in lines[1:]]
 
         def n(v):
             return "?" if v is None else clean(v)
         out = [[("Atoms        ", curses.A_BOLD), (f"{n(f.get('online'))} online", self.GREEN),
                 (f" of {n(f.get('atoms'))}, {n(f.get('chip_verified'))} chip-verified, {n(f.get('electrodes'))} electrode(s)", 0)],
-               [("Today        ", curses.A_BOLD),
-                (f"{n(f.get('packets_today'))} packets, {n(f.get('confirmed_today'))} confirmed, {num(f.get('photons_today')):.2f} photons", 0)]]
+               *field("Today", f"{n(f.get('packets_today'))} packets, {n(f.get('confirmed_today'))} confirmed, {num(f.get('photons_today')):.2f} photons")]
         c = ex.get("connections")
         if isinstance(c, dict):
             v = c.get("versions") if isinstance(c.get("versions"), dict) else {}
             vs = ", ".join(f"{clean(k)} x{clean(x)}" for k, x in v.items())
-            out.append([("Connected    ", curses.A_BOLD),
-                        (f"{n(c.get('atoms'))} atoms, {n(c.get('behind_router'))} behind a router, {n(c.get('ipv6'))} over IPv6; versions {vs}", 0)])
+            out += field("Connected", f"{n(c.get('atoms'))} atoms, {n(c.get('behind_router'))} behind a router, {n(c.get('ipv6'))} over IPv6; versions {vs}")
         e = ex.get("epochs")
         if isinstance(e, list) and e and isinstance(e[0], dict):
             e = e[0]
             total = num(e.get("total")) / 1e6
-            out.append([("Last epoch   ", curses.A_BOLD),
-                        (f"{n(e.get('epoch'))} ({n(e.get('start'))} to {n(e.get('end'))}): {total:,.2f} NEON to {n(e.get('wallets'))} wallet(s)", 0)])
+            out += field("Last epoch", f"{n(e.get('epoch'))} ({n(e.get('start'))} to {n(e.get('end'))}): {total:,.2f} NEON to {n(e.get('wallets'))} wallet(s)")
         return out
 
     def atom_lines(self, ex, w):
@@ -1195,13 +1197,14 @@ class Screen:
             # (Each with its full date and time, one length for all; owner 2026-12-09.)
             hm = time.strftime("%Y.%m.%d %H:%M:%S", time.localtime(num(i.get("t")) / 1000))
             chan = clean(i.get("channel"))
-            head = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
+            # (The time in the notes' grey, the text under it from the edge, not indented; owner 2026-12-09.)
+            head = [(hm + " ", self.MUTED), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
                     (who, curses.A_BOLD)]
             if chan:
                 head.append(("  " + chan, self.MUTED))
             out.append(head)
-            for line in wrapped(clean(i.get("text")), max(10, w - 6)):
-                out.append([("      " + line, 0)])
+            for line in wrapped(clean(i.get("text")), max(10, w)):
+                out.append([(line, 0)])
         return out
 
     def scan_lines(self, scan, scan_err, w):
