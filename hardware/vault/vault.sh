@@ -1056,24 +1056,31 @@ class Screen:
         now = time.time()
         # The header: the logo, the machine's name and the time.
         host = clean(os.uname().nodename)
-        for i, row in enumerate(self.logo):
-            self.put(s, T + i, 1, [(row, self.CYAN | curses.A_BOLD)], 10)
-        self.put(s, T, 13, [("vault", curses.A_BOLD), ("  " + host, 0)], W - 14)
-        self.put(s, T + 1, 13, [(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(now)), 0)], W - 14)
-        self.put(s, T + 2, 13, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], W - 14)
-        # Data that changed is drawn on a cleared screen (owner 2026-12-05: characters of earlier packets stayed in
-        # the scanner's panel): curses then redraws every cell, not only those it believes changed.
-        # (And once a minute whatever changed: anything written to the console behind curses' back goes.)
-        if (updated, scan_t) != getattr(self, "drawn", None) or now - getattr(self, "cleared", 0) >= 60:
-            self.drawn, self.cleared = (updated, scan_t), now
-            s.clearok(True)
-        note = ("data " + time.strftime("%H:%M:%S", time.localtime(updated))) if updated else "reading..."
+        # The data's time in a box of its own at the right (owner 2026-12-09), as wide as its title needs, as far from
+        # the screen's right edge as the logo from its left, the time in its middle.
+        note = time.strftime("%H:%M:%S", time.localtime(updated)) if updated else "reading..."
         # (Old data says so in red: a refresh that hangs no longer looks current.)
         stale = updated and now - updated > 3 * EVERY
         if stale:
             note += " (old)"
-        # (Its last character over the titles' last letters, three from the edge.)
-        self.put(s, T, max(13, W - tw(note) - 3), [(note, self.RED if stale else self.MUTED)], tw(note))
+        bw = max(18, tw(note) + 4)
+        # The logo two columns from the screen's edge, the text two from the logo (owner 2026-12-09).
+        lx = 2
+        tx = lx + 8 + 2
+        for i, row in enumerate(self.logo):
+            self.put(s, T + i, lx, [(row, self.CYAN | curses.A_BOLD)], 8)
+        hw = W - tx - bw - lx - 1
+        self.put(s, T, tx, [("vault", curses.A_BOLD), ("  " + host, 0)], hw)
+        self.put(s, T + 1, tx, [(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(now)), 0)], hw)
+        self.put(s, T + 2, tx, [(time.strftime("%H:%M %Z local", time.localtime(now)), 0)], hw)
+        iy, ix, ih, iw = self.box(T, W - bw - lx, 3, bw, "DATA UPDATED")
+        self.put(s, iy, ix + max(0, (iw - tw(note)) // 2), [(note, self.RED if stale else 0)], iw)
+        # Data that changed is drawn again cell by cell (owner 2026-12-05: characters of earlier packets stayed in
+        # the scanner's panel), and once a minute whatever changed (anything written to the console behind curses'
+        # back goes). Repainted, not cleared first (owner 2026-12-09: clearing made the atoms' list blink).
+        if (updated, scan_t) != getattr(self, "drawn", None) or now - getattr(self, "cleared", 0) >= 60:
+            self.drawn, self.cleared = (updated, scan_t), now
+            s.redrawwin()
         top = T + 4
         split = W >= 120
         # The scanner the wider (owner 2026-12-05): the left two fifths, as much as the atoms' columns need.
