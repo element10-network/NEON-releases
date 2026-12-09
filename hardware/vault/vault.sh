@@ -1189,13 +1189,11 @@ class Screen:
         now_ms = time.time() * 1000
         out = [[(f"{len(msgs)} messages, newest {ago(msgs[0].get('t'), now_ms)} ago", self.MUTED)]
                + ([("  " + scan_err, self.RED)] if scan_err else [])]
-        today = time.localtime()[:3]
         for i in msgs:
             mc = clean(i.get("net")) == "meshcore"
             who = clean(i.get("name")) or clean(i.get("from"))
-            # (An earlier day's with its date: kept over days now, review 2026-12-08.)
-            lt = time.localtime(num(i.get("t")) / 1000)
-            hm = time.strftime("%H:%M" if lt[:3] == today else "%d %b %H:%M", lt)
+            # (Each with its full date and time, one length for all; owner 2026-12-09.)
+            hm = time.strftime("%Y.%m.%d %H:%M:%S", time.localtime(num(i.get("t")) / 1000))
             chan = clean(i.get("channel"))
             head = [(hm + " ", 0), ("MC " if mc else "MT ", (self.MAGENTA if mc else self.CYAN) | curses.A_BOLD),
                     (who, curses.A_BOLD)]
