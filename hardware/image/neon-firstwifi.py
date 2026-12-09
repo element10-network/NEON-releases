@@ -155,8 +155,10 @@ def join(ssid, password, hidden):
 
 # The panel's look (crates/neond/src/web: find.html's card, index.html's fields and buttons).
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Neon atom setup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Neon atom setup</title>
+<script>document.addEventListener("gesturestart", e => e.preventDefault());</script>
 <style>
+html{{touch-action:manipulation}}
 :root{{--bg:#f6f9fb;--panel:#fff;--text:#18212a;--heading:#3c4a57;--muted:#617383;--line:#dfe6ec;
 --accent:#cc3f1c;--on-accent:#fff;--ok:#0a8562;--warn:#b0580a;--chip:#eef2f5;
 --m:16px;--s:8px;--xs:4px;--ctl-h:calc(14px * 1.45 + 2 * var(--s) + 2px);--radius:10px;--r-ctl:8px;

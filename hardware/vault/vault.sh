@@ -1018,7 +1018,10 @@ class Screen:
             s.attroff(self.BLUE)
         except curses.error:
             pass
-        self.put(s, y, x + 2, [(" " + title + " ", self.CHOSEN if chosen else self.CYAN | curses.A_BOLD)], w - 4)
+        # At the line's right end, "TITLE ─┐" as the left's "┌─" (owner 2026-12-08: on the left the logo sat one
+        # character beside the first title); a title too long for the line starts on the left and is cut.
+        label = " " + title + " "
+        self.put(s, y, max(x + 2, x + w - 2 - tw(label)), [(label, self.CHOSEN if chosen else self.CYAN | curses.A_BOLD)], w - 4)
         return y + 1, x + 2, h - 2, w - 4
 
     def status_parts(self, line):
@@ -1069,7 +1072,8 @@ class Screen:
         stale = updated and now - updated > 3 * EVERY
         if stale:
             note += " (old)"
-        self.put(s, T, max(13, W - tw(note) - 2), [(note, self.RED if stale else self.MUTED)], tw(note))
+        # (Its last character over the titles' last letters, three from the edge.)
+        self.put(s, T, max(13, W - tw(note) - 3), [(note, self.RED if stale else self.MUTED)], tw(note))
         top = T + 4
         split = W >= 120
         # The scanner the wider (owner 2026-12-05): the left two fifths, as much as the atoms' columns need.
