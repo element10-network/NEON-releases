@@ -93,12 +93,27 @@
   .note { padding: var(--m); color: var(--heading); border-top: 1px solid var(--line); font-size: 14px; }
   .note b { color: var(--text); }
   .sample { color: var(--muted); font-size: 12px; text-align: center; margin-top: var(--s); }
+  /* The tester sign-up (owner 2026-12-16): posted to eu1's neond (signup.rs, /api/signup), no script on the page. */
+  .split.join { align-items: start; }
+  .join form { margin: 0; padding: var(--m); display: grid; gap: var(--m); border-left: 1px solid var(--line); }
+  .join label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--heading); }
+  .join label small { font-weight: 400; color: var(--muted); }
+  .join input, .join select, .join textarea { font: inherit; font-size: 15px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+         border-radius: var(--r); padding: 9px 12px; width: 100%; min-height: 42px; }
+  .join textarea { min-height: 76px; resize: vertical; }
+  .join input:focus, .join select:focus, .join textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .join .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--m); }
+  .join .check { display: flex; gap: var(--s); align-items: flex-start; font-weight: 400; font-size: 13px; }
+  .join .check input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+  .join button { justify-self: start; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+  .join .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   footer { color: var(--heading); font-size: 13px; text-align: center; padding: 0 var(--m) var(--s); }
   footer a { color: inherit; }
   @media (max-width: 960px) {
     .hero, .split, .split.flip { grid-template-columns: minmax(0, 1fr); }
     .hero { padding: 28px var(--m); }
     .split.flip > figure { order: 2; }
+    .join form { border-left: 0; border-top: 1px solid var(--line); }
     .feat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .feat > div:nth-child(3) { border-top: 1px solid var(--line); }
     .feat > div:not(:nth-child(3n+1)) { border-left: 0; }
@@ -119,6 +134,7 @@
     .feat > div, .feat > div:nth-child(-n+3), .rows li:nth-child(2), .steps li + li { border-top: 1px solid var(--line); border-left: 0 !important; }
     .feat > div:first-child { border-top: 0; }
     .rows li:nth-child(2n) { border-left: 0; }
+    .join .two { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -131,7 +147,7 @@
   <path d="M395.18,125.05c-5.52,0-10-4.48-10-10V45.02s-.13-6.99-3.57-13.53c-4.07-7.73-11.08-11.49-21.44-11.49s-17.37,3.76-21.44,11.49c-3.44,6.54-3.57,13.52-3.57,13.59v69.97c0,5.52-4.48,10-10,10s-10-4.48-10-10V45.02c0-1.14.15-11.42,5.43-21.98,7.43-14.86,21.49-23.04,39.58-23.04s32.16,8.18,39.58,23.04c5.28,10.56,5.43,20.84,5.43,21.98v70.03c0,5.52-4.48,10-10,10Z" class="logo-1"/>
   <circle cx="185.08" cy="115.05" r="10" class="logo-2"/>
 </svg>
-    <nav><a href="#features">Features</a><a href="#maps">Maps</a><a href="#photons">Photons</a><a href="#honest">Security</a><a href="#set-up">Set up</a><a href="https://neon.directory">Find your atom</a><a href="https://element10.network/explore">Explorer</a></nav>
+    <nav><a href="#features">Features</a><a href="#maps">Maps</a><a href="#photons">Photons</a><a href="#honest">Security</a><a href="#set-up">Set up</a><a href="#join">Join the test</a><a href="https://neon.directory">Find your atom</a><a href="https://element10.network/explore">Explorer</a></nav>
   </header>
 
   <div class="card hero">
@@ -140,7 +156,7 @@
       <p>Neon turns a Helium IoT hotspot into an <b>atom</b>: a Meshtastic super-node for everyone around it that
         keeps serving Helium sensors, links up with the other atoms over the internet, and earns NEON for the
         coverage it proves.</p>
-      <div class="btns"><a class="btn" href="#set-up">Set one up</a><a class="btn secondary" href="https://element10.network/explore">See the network</a></div>
+      <div class="btns"><a class="btn" href="#join">Join the test</a><a class="btn secondary" href="#set-up">Set one up</a></div>
     </div>
     <figure style="margin:0"><picture><source srcset="img/atom-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot" src="img/atom-light.webp" width="2000" height="1250" alt="An atom's panel: photons today, this week and in total, a chart of photons per day and where they came from"></picture>
       <figcaption class="sample">The atom's panel (sample data)</figcaption></figure>
@@ -256,10 +272,40 @@
       <b>Neon Setup …</b>: join it with your phone, choose your Wi-Fi on the page that opens, and come back after up to 30 minutes.</div>
   </section>
 
-  <section class="card"><h2>Where it stands</h2>
-    <div class="note" style="border-top:0">A <b>test network</b>, open to testers: things change, and NEON lives on Solana's
-      test network (devnet) for now. Atoms update themselves at night. Want to run one? Write to
-      <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a>.</div>
+  <section class="card" id="join"><h2>Join the test</h2>
+    <div class="split join">
+      <div><h3>Open to testers now</h3>
+        <p style="color:var(--heading);margin:0">Neon is a <b>test network</b>: it runs every day on real hotspots, things still change, and
+          NEON lives on Solana's test network (devnet) for now. Testers set the network up where they live, and their
+          atoms are the first in their area.</p>
+        <ul><li>Every new atom needs a certificate for its name, so <b>50 testers start each week</b>: sign up and you get the
+          first week with a place, this one if it has room</li>
+          <li>You set the atom up yourself, from this page; we write to you when your week starts and when something
+          changes that you need to know</li>
+          <li>Tell us what breaks: in the Plasma's #Earth channel or by e-mail to
+          <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a></li></ul></div>
+      <form method="post" action="/api/signup">
+        <label>E-mail <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+        <div class="two">
+          <label><span>Name <small>(optional)</small></span><input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
+          <label>Country <input type="text" name="country" required maxlength="60" autocomplete="country-name"></label>
+        </div>
+        <label>Your hotspot <select name="hotspot" required>
+          <option value="" disabled selected>Choose…</option>
+          <option value="rak-v2">RAK Hotspot Miner V2 (Raspberry Pi 4)</option>
+          <option value="other-pi4">Another hotspot on a Raspberry Pi 4</option>
+          <option value="nebra">Nebra</option>
+          <option value="sensecap">SenseCAP M1</option>
+          <option value="other">Another hotspot</option>
+          <option value="none">None yet</option>
+        </select></label>
+        <label><span>Anything we should know <small>(optional)</small></span><textarea name="note" maxlength="500"></textarea></label>
+        <label class="trap" aria-hidden="true">Leave empty <input type="text" name="hp_url" tabindex="-1" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" name="consent" value="yes" required><span>Keep my address to write to me about
+          the test. It is used for nothing else; write to neon-testers@enzyme42.com to have it deleted.</span></label>
+        <button class="btn" type="submit">Sign up</button>
+      </form>
+    </div>
   </section>
 
   <footer>Neon Network · <a href="https://github.com/element10-network/NEON-releases">releases and install scripts</a> · GPL-3.0, like Meshtastic</footer>
