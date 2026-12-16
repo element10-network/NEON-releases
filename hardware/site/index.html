@@ -95,17 +95,29 @@
   .sample { color: var(--muted); font-size: 12px; text-align: center; margin-top: var(--s); }
   /* The tester sign-up (owner 2026-12-16): posted to eu1's neond (signup.rs, /api/signup), no script on the page. */
   .split.join { align-items: start; }
+  /* The form's fields by the panel's own rules (owner 2026-12-16): its 14 px text, a field --s inside and
+     38 px high on the page's darkest colour, labels 12 px over them, its own select arrow as far from the
+     edge as the text, its check box, a textarea that does not resize, the button across the form. */
   .join form { margin: 0; padding: var(--m); display: grid; gap: var(--m); border-left: 1px solid var(--line); }
-  .join label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--heading); }
-  .join label small { font-weight: 400; color: var(--muted); }
-  .join input, .join select, .join textarea { font: inherit; font-size: 15px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
-         border-radius: var(--r); padding: 9px 12px; width: 100%; min-height: 42px; }
-  .join textarea { min-height: 76px; resize: vertical; }
-  .join input:focus, .join select:focus, .join textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .join label { display: grid; gap: 4px; font-size: 12px; color: var(--heading); }
+  .join label small { font-size: 11px; color: var(--muted); }
+  .join :is(input[type=email], input[type=text], select, textarea) { font: inherit; font-size: 14px; line-height: normal; color: var(--text);
+         background-color: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s); width: 100%; height: 38px; min-width: 0; margin: 0; }
+  .join select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: calc(var(--s) * 2 + 10px);
+         background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+         background-position: right calc(var(--s) + 5px) center, right var(--s) center; background-size: 5px 5px; background-repeat: no-repeat; }
+  .join textarea { height: auto; min-height: 76px; line-height: 1.45; resize: none; }
+  .join select:invalid { color: var(--muted); } .join option { color: var(--text); }
+  .join :is(input, select, textarea):focus { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 0; border-color: var(--accent); }
   .join .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--m); }
-  .join .check { display: flex; gap: var(--s); align-items: flex-start; font-weight: 400; font-size: 13px; }
-  .join .check input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
-  .join button { justify-self: start; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+  .join .check { display: flex; gap: var(--s); align-items: flex-start; font-size: 13px; color: var(--heading); }
+  .join .check input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 2px 0 0;
+         border: 1.5px solid var(--muted); border-radius: 4px; background: var(--bg); cursor: pointer; }
+  .join .check input:hover { border-color: var(--accent); }
+  .join .check input:checked { background: var(--accent); border-color: var(--accent); }
+  .join .check input:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
+         border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .join button { width: 100%; justify-content: center; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
   .join .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   footer { color: var(--heading); font-size: 13px; text-align: center; padding: 0 var(--m) var(--s); }
   footer a { color: inherit; }
@@ -214,7 +226,8 @@
     <div class="split flip">
       <div><h3>The whole panel fits in your pocket</h3>
         <p style="color:var(--heading);margin:0">The panel is a web page the atom serves itself, over HTTPS at its own name. Open it on a phone at
-          home or on the road: photons, messages, the map, settings.</p>
+          home: photons, messages, the map, settings. On the road too, through a VPN or tunnel to the atom's
+          network (WireGuard, Tailscale): its name works there as well.</p>
         <ul><li>Its own HTTPS name, no certificate warnings</li><li>Light and dark, as your phone is</li><li>Nothing to install, nothing in an app store</li></ul></div>
       <figure><img class="shot phone" src="img/atom-phone.webp" width="780" height="1688" loading="lazy" alt="The atom's panel on a phone">
         <figcaption class="sample">Sample data</figcaption></figure>
@@ -229,7 +242,7 @@
       <li><h3>Coverage at the edge</h3><p>A packet only one operator heard earns a quarter photon, when others heard
         the same sender that day. Helium sensor uplinks two operators heard earn 0.1.</p></li>
       <li><h3>Limits per day</h3><p>An atom earns at most 100 photons from one sender, and from each other operator whose atoms heard
-        the same packets 500 (from 30 November also a tenth of the rest, up to 1,000), and from Helium sensor uplinks
+        the same packets 500 (above that a tenth of the rest, up to 1,000), and from Helium sensor uplinks
         150 (10 from one device). So faking traffic with a friend pays little.</p></li>
       <li><h3>Weekly NEON</h3><p>Each week's NEON goes 70 % to atoms by their photons, 10 % to the electrodes that carried
         their reports, 20 % to the treasury. At most 1 billion NEON, the weekly amount halving every two years. NEON
@@ -244,8 +257,8 @@
       <li><h3>Signed, timed reports</h3><p>Every reception report is signed by the atom. The radio's microsecond counter must
         agree with its clock, and a report that arrives late does not count.</p></li>
       <li><h3>Positions proven by radio</h3><p>Atoms send short radio beacons that their neighbours check: a position counts once
-        an atom of another network hears it as its distance allows (from 30 November: atoms of two other networks, and
-        a silent neighbour counts against it). Atoms on one roof count as one witness.</p></li>
+        atoms of two other networks hear it as its distance allows, and a listening neighbour that never hears it
+        counts against it. Atoms on one roof count as one witness.</p></li>
       <li><h3>Results on the record</h3><p>Electrodes sign their day logs, and fixed rules turn them into the weekly
         result: the same logs always give the same result, computed twice on separate machines. It goes on Solana and can
         be claimed after a challenge period, each operator with their own wallet.</p></li>
@@ -266,10 +279,12 @@
       <li><h3>Antenna, cable, power</h3><p>Antenna first. Then a network cable to your router and power. Give it up to 30
         minutes the first time.</p></li>
       <li><h3>Find it, set it up</h3><p>On a phone or computer on the same network, open
-        <a href="https://neon.directory">neon.directory</a>: your name, a password, your wallet and where it stands.</p></li>
+        <a href="https://neon.directory">neon.directory</a> and enter the invite code from <a href="#join">your sign-up</a>.
+        A few minutes later it opens the atom at its own name: your name, a password, your wallet and where it stands.</p></li>
     </ol>
     <div class="note"><b>No cable at all?</b> A few minutes after power-on the atom opens its own Wi-Fi,
-      <b>Neon Setup …</b>: join it with your phone, choose your Wi-Fi on the page that opens, and come back after up to 30 minutes.</div>
+      <b>Neon Setup …</b>: join it with your phone, set it up on the page that opens (your Wi-Fi and the invite code too), and find it
+      at neon.directory from your own network after up to 30 minutes.</div>
   </section>
 
   <section class="card" id="join"><h2>Join the test</h2>
@@ -280,7 +295,7 @@
           atoms are the first in their area.</p>
         <ul><li>Every new atom needs a certificate for its name, so <b>50 testers start each week</b>: sign up and you get the
           first week with a place, this one if it has room</li>
-          <li>You set the atom up yourself, from this page; we write to you when your week starts and when something
+          <li>You set the atom up yourself, with the steps on this page; we write to you when your week starts and when something
           changes that you need to know</li>
           <li>Tell us what breaks: in the Plasma's #Earth channel or by e-mail to
           <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a></li></ul></div>
