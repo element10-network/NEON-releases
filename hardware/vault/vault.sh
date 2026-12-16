@@ -1151,8 +1151,13 @@ class Screen:
 
         def n(v):
             return "?" if v is None else clean(v)
-        out = [[("Atoms        ", curses.A_BOLD), (f"{n(f.get('online'))} online", self.GREEN),
-                (f" of {n(f.get('atoms'))}, {n(f.get('chip_verified'))} chip-verified, {n(f.get('electrodes'))} electrode(s)", 0)],
+        # Atoms wrapped like the rest, its "online" in green (review 2026-12-16: cut on a narrow screen).
+        online = f"{n(f.get('online'))} online"
+        atoms = field("Atoms", online + f" of {n(f.get('atoms'))}, {n(f.get('chip_verified'))} chip-verified, {n(f.get('electrodes'))} electrode(s)")
+        first = atoms[0][1][0]
+        if first.startswith(online):
+            atoms[0][1:] = [(online, self.GREEN), (first[len(online):], 0)]
+        out = [*atoms,
                *field("Today", f"{n(f.get('packets_today'))} packets, {n(f.get('confirmed_today'))} confirmed, {num(f.get('photons_today')):.2f} photons")]
         c = ex.get("connections")
         if isinstance(c, dict):
