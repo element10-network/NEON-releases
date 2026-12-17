@@ -226,7 +226,8 @@
     <div class="split flip">
       <div><h3>The whole panel fits in your pocket</h3>
         <p style="color:var(--heading);margin:0">The panel is a web page the atom serves itself, over HTTPS at its own name. Open it on a phone at
-          home or on the road: photons, messages, the map, settings.</p>
+          home: photons, messages, the map, settings. On the road too, through a VPN or tunnel to the atom's
+          network (WireGuard, Tailscale): its name works there as well.</p>
         <ul><li>Its own HTTPS name, no certificate warnings</li><li>Light and dark, as your phone is</li><li>Nothing to install, nothing in an app store</li></ul></div>
       <figure><img class="shot phone" src="img/atom-phone.webp" width="780" height="1688" loading="lazy" alt="The atom's panel on a phone">
         <figcaption class="sample">Sample data</figcaption></figure>
@@ -241,7 +242,7 @@
       <li><h3>Coverage at the edge</h3><p>A packet only one operator heard earns a quarter photon, when others heard
         the same sender that day. Helium sensor uplinks two operators heard earn 0.1.</p></li>
       <li><h3>Limits per day</h3><p>An atom earns at most 100 photons from one sender, and from each other operator whose atoms heard
-        the same packets 500 (from 30 November also a tenth of the rest, up to 1,000), and from Helium sensor uplinks
+        the same packets 500 (above that a tenth of the rest, up to 1,000), and from Helium sensor uplinks
         150 (10 from one device). So faking traffic with a friend pays little.</p></li>
       <li><h3>Weekly NEON</h3><p>Each week's NEON goes 70 % to atoms by their photons, 10 % to the electrodes that carried
         their reports, 20 % to the treasury. At most 1 billion NEON, the weekly amount halving every two years. NEON
@@ -256,8 +257,8 @@
       <li><h3>Signed, timed reports</h3><p>Every reception report is signed by the atom. The radio's microsecond counter must
         agree with its clock, and a report that arrives late does not count.</p></li>
       <li><h3>Positions proven by radio</h3><p>Atoms send short radio beacons that their neighbours check: a position counts once
-        an atom of another network hears it as its distance allows (from 30 November: atoms of two other networks, and
-        a silent neighbour counts against it). Atoms on one roof count as one witness.</p></li>
+        atoms of two other networks hear it as its distance allows, and a listening neighbour that never hears it
+        counts against it. Atoms on one roof count as one witness.</p></li>
       <li><h3>Results on the record</h3><p>Electrodes sign their day logs, and fixed rules turn them into the weekly
         result: the same logs always give the same result, computed twice on separate machines. It goes on Solana and can
         be claimed after a challenge period, each operator with their own wallet.</p></li>
@@ -278,11 +279,12 @@
       <li><h3>Antenna, cable, power</h3><p>Antenna first. Then a network cable to your router and power. Give it up to 30
         minutes the first time.</p></li>
       <li><h3>Find it, set it up</h3><p>On a phone or computer on the same network, open
-        <a href="https://neon.directory">neon.directory</a>: your name, a password, your wallet, where it stands and the
-        invite code from <a href="#join">your sign-up</a>.</p></li>
+        <a href="https://neon.directory">neon.directory</a> and enter the invite code from <a href="#join">your sign-up</a>.
+        A few minutes later it opens the atom at its own name: your name, a password, your wallet and where it stands.</p></li>
     </ol>
     <div class="note"><b>No cable at all?</b> A few minutes after power-on the atom opens its own Wi-Fi,
-      <b>Neon Setup …</b>: join it with your phone, choose your Wi-Fi on the page that opens, and come back after up to 30 minutes.</div>
+      <b>Neon Setup …</b>: join it with your phone, set it up on the page that opens (your Wi-Fi and the invite code too), and find it
+      at neon.directory from your own network after up to 30 minutes.</div>
   </section>
 
   <section class="card" id="join"><h2>Join the test</h2>
@@ -293,7 +295,7 @@
           atoms are the first in their area.</p>
         <ul><li>Every new atom needs a certificate for its name, so <b>50 testers start each week</b>: sign up and you get the
           first week with a place, this one if it has room</li>
-          <li>You set the atom up yourself, from this page; we write to you when your week starts and when something
+          <li>You set the atom up yourself, with the steps on this page; we write to you when your week starts and when something
           changes that you need to know</li>
           <li>Tell us what breaks: in the Plasma's #Earth channel or by e-mail to
           <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a></li></ul></div>
