@@ -43,6 +43,12 @@ for k in NEON_REGION NEON_PRESET NEON_DEVICE NEON_REF NEON_HELIUM; do
     v=$(get "$k") || exit 1
     if [ -n "$v" ]; then export "$k=$v"; fi
 done
+# A board image that knows its device (the Nebra's, build-nebra.sh: /etc/neon-device), unless neon.txt
+# names one.
+if [ -z "${NEON_DEVICE:-}" ] && [ -s /etc/neon-device ]; then
+    v=$(tr -dc 'a-z0-9-' < /etc/neon-device)
+    if [ -n "$v" ]; then export NEON_DEVICE="$v"; fi
+fi
 
 # The name: always the three-word name the board gets from its serial number (atom-name.sh:
 # amber-quiet-otter). Not chosen by hand (owner 2026-11-05): NEON_NAME in an older neon.txt and a

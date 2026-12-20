@@ -1,0 +1,32 @@
+# Neon atom on a Nebra ROCK Pi 4 Indoor. NOTHING HERE NEEDS CHANGING in Europe: the flasher copies this
+# file onto the eMMC. After it, the Nebra names itself, installs itself over the network cable (up to
+# 30 minutes; it has no setup Wi-Fi) and is then found at neon.directory, where its setup page asks for
+# everything else. The setup code that page asks for is in neon-flash-done.txt next to this file once
+# the flasher is done (unless you set NEON_SETUP_PASSWORD below).
+#
+# Only for other cases (KEY=VALUE, one per line; empty means the default):
+
+# A setup password (8 to 63 characters) for the setup page, instead of the code the flasher makes.
+# Letters, digits, spaces and the usual signs only.
+NEON_SETUP_PASSWORD=
+
+# EU868 (default) or US915: the hotspot's band, fixed at install.
+NEON_REGION=
+
+# The board (do not change).
+NEON_DEVICE=nebra-rockpi4
+
+# The Meshtastic preset to start with (default LongFast); the setup page asks for it anyway.
+NEON_PRESET=
+
+# Helium's gateway software with the hotspot's own key (default: on; its chip signs the atom's
+# key, which photons need). 0 leaves it out.
+NEON_HELIUM=
+
+# SSH, to follow the install from another computer (empty: off). A user name, and a password hash
+# made with: openssl passwd -6 (removed once applied; without a user name nothing is applied), and/or
+# a public key (one line: ssh-ed25519 AAAA... you@computer). Then: ssh <user>@<name>.local and
+# sudo tail -f /var/log/neon-firstboot.log
+NEON_SSH_USER=
+NEON_SSH_HASH=
+NEON_SSH_KEY=

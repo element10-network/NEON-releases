@@ -1,0 +1,14 @@
+[Unit]
+Description=Neon flasher: write Neon to the eMMC, then power off
+After=local-fs.target systemd-udevd.service
+Wants=systemd-udevd.service
+ConditionPathExists=!/etc/neon-device
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/neon-flash.sh
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target
