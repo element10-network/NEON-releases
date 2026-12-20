@@ -1,12 +1,13 @@
 #!/bin/sh
-# Build a Neon atom SD image: Raspberry Pi OS Lite (64-bit) with SPI and I2C on, the packages
-# setup.sh needs, and a first-boot service that installs the atom (neon-firstboot).
+# Build the Neon atom SD image for the Pi (the RAK Hotspot V2; the Nebra's is build-nebra.sh): Raspberry
+# Pi OS Lite (64-bit) with SPI and I2C on, the packages setup.sh needs, and a first-boot service that
+# installs the atom (neon-firstboot).
 # Settings go in neon.txt on the card's boot partition (readable from any computer).
 #
 # Run as root on an arm64 Linux machine (the "SD image" workflow uses GitHub's arm64
 # runner; the chroot needs no emulation there):
 #
-#   sudo sh hardware/image/build-image.sh neon-atom.img.xz
+#   sudo sh hardware/image/build-image.sh neon-atom-rpi.img.xz
 #
 # NEON_BASE_IMAGE: another Raspberry Pi OS image (URL) to start from; NEON_BASE_SHA256 its
 # SHA-256 (by default the one published next to it).
@@ -14,7 +15,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-OUT=${1:-neon-atom.img.xz}
+OUT=${1:-neon-atom-rpi.img.xz}
 BASE_URL=${NEON_BASE_IMAGE:-https://downloads.raspberrypi.com/raspios_lite_arm64_latest}
 
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }

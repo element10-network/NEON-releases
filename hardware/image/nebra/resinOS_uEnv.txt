@@ -1,0 +1,5 @@
+resin_root_part=4
+kernel_addr_r=0x02080000
+fdt_addr_r=0x01f00000
+ramdisk_addr_r=0x06000000
+set_os_cmdline=load mmc ${resin_dev_index}:4 ${kernel_addr_r} Image; load mmc ${resin_dev_index}:4 ${fdt_addr_r} rk3399-rock-pi-4b-plus.dtb; load mmc ${resin_dev_index}:4 ${ramdisk_addr_r} initrd.img; setenv neon_initrd_size ${filesize}; setenv bootargs maxcpus=4 clk_ignore_unused earlycon=uart8250,mmio32,0xff1a0000 bootconfig console=ttyS2,1500000n8 root=UUID=@ROOT_UUID@ rootwait rootfstype=ext4; booti ${kernel_addr_r} ${ramdisk_addr_r}:${neon_initrd_size} ${fdt_addr_r}
