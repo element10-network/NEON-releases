@@ -25,12 +25,17 @@ your network, **Connect**.
 
 ## 2. Set it up
 
+**Do it straight away.** Once the install is done, the atom waits in setup mode, open to anyone on your
+network (or on its open setup Wi-Fi) until its setup page is saved. Whoever saves it first sets the atom up as
+theirs. If the page does not let you set it up (it asks to log in, or says it is already set up, and you did
+not do it), someone else got there first: write the SD card again (for a Nebra, its flasher card) and start
+over.
+
 1. On a computer or phone on the same network, open **neon.directory**: it lists the atoms on your
    network. A new atom shows "Getting its certificate" for a few minutes, then **Open**.
-2. If the page first asks for a **setup code**: it is the setup password you wrote in `neon.txt` on the SD
-   card, or, if you wrote none, the code in `neon-status.txt` on the card (open it on any computer); the
-   same code opens the **Neon Setup** Wi-Fi. An install with the script printed its code at the end (like `7KQ4-M2XP-9HTR`).
-   Ask whoever gave you the atom if you do not have it.
+2. Only if you wrote a setup password in `neon.txt` on the SD card (`NEON_SETUP_PASSWORD`; there is none by
+   default) the page first asks for it, as a **setup code**; it also opens the **Neon Setup** Wi-Fi then.
+   An atom reset by its owner asks for the code the reset showed them: ask whoever gave you the atom.
 3. The setup page is one page: **Network connection** (Cable or Wi-Fi), **your name** (the atom names
    itself), the **Meshtastic preset**, a **panel password**, then **Payout wallet** and **Position**. The preset must be the one the
    Meshtastic users near you use: it often differs from region to region (in Poland from one area to the

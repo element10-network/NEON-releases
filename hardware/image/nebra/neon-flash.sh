@@ -4,8 +4,9 @@
 # 1. (only if FLASH-BOOT holds "backup-emmc") back up the whole eMMC to a new partition on the card;
 # 2. write neon-emmc.img.xz from FLASH-BOOT to the eMMC and read it back;
 # 3. give the eMMC's root file system its own UUID, so it never clashes with the card's (or a stock
-#    Armbian card's), and put neon.txt from FLASH-BOOT on it, with a setup code made here if it has none;
-# 4. power off. (NEON_FLASH_* variables exist only for a test run on loop devices.) On any failure it
+#    Armbian card's), and put neon.txt from FLASH-BOOT on it;
+# 4. power off. A card that already did it (neon-flash-done.txt on FLASH-BOOT) only powers off.
+#    (NEON_FLASH_* variables exist only for a test run on loop devices.) On any failure it
 #    stops, keeps the eMMC as far as it got, and does not power off.
 set -u
 BOOT=/run/neon-boot; BK=/run/neon-backup; EM=/run/neon-emmc
@@ -37,6 +38,15 @@ say "card $CARD (root $ROOTDEV), eMMC $EMMC ($(( $(blockdev --getsize64 "$EMMC")
 
 mkdir -p "$BOOT" "$BK" "$EM"
 mount -t "${NEON_FLASH_BOOTFS:-vfat}" "${CARD}p4" "$BOOT" || fail "cannot mount FLASH-BOOT"
+# A card that already wrote this eMMC and was left in (Armbian's U-Boot on the eMMC starts the card first):
+# no second write at every power-on. To write again (a reinstall), delete neon-flash-done.txt on a computer.
+if [ -e "$BOOT/neon-flash-done.txt" ]; then
+  say "This card already wrote Neon to the eMMC. Take the card out and power on again."
+  say "(To write the eMMC again, delete neon-flash-done.txt from FLASH-BOOT on a computer.) Powering off."
+  umount "$BOOT"; sync; sleep 20
+  [ -n "${NEON_FLASH_TEST:-}" ] || systemctl poweroff
+  exit 0
+fi
 IMG=$BOOT/neon-emmc.img.xz
 [ -f "$IMG" ] || fail "no neon-emmc.img.xz on FLASH-BOOT"
 SIZE=$(xz --robot --list "$IMG" | awk '$1=="totals"{print $5}')
@@ -106,29 +116,16 @@ mount "$P1" "$EM" || fail "cannot mount the eMMC's root"
 sed -i "s/$OLD/$NEW/g" "$EM/boot/armbianEnv.txt" "$EM/etc/fstab" || fail "setting the UUID"
 { grep -q "$NEW" "$EM/boot/armbianEnv.txt" && grep -q "$NEW" "$EM/etc/fstab"; } || fail "the UUID is not in armbianEnv.txt and fstab"
 echo nebra-rockpi4 > "$EM/etc/neon-device"
-# neon.txt as edited on FLASH-BOOT (the eMMC cannot be read from a computer). The setup page's code:
-# the one in it, else one made here (as neon-firstboot.sh makes them) and written to
-# neon-flash-done.txt on FLASH-BOOT, the only place it can be read before the setup.
-CODE=
+# neon.txt as edited on FLASH-BOOT (the eMMC cannot be read from a computer). No setup code is made
+# (owner 2026-12-21): the setup page asks for one only if neon.txt sets NEON_SETUP_PASSWORD.
 if [ -f "$BOOT/neon.txt" ]; then
   cp "$BOOT/neon.txt" "$EM/boot/neon.txt" || fail "copying neon.txt"
-fi
-if [ -f "$EM/boot/neon.txt" ] && [ -z "$(sed -n 's/^[[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=//p' "$EM/boot/neon.txt" | tail -n 1 | tr -d '[:space:]')" ]; then
-  CODE=$(tr -dc 23456789ABCDEFGHJKLMNPQRSTUVWXYZ < /dev/urandom 2>/dev/null | head -c 12 | sed 's/\(....\)\(....\)\(....\)/\1-\2-\3/')
-  [ "${#CODE}" = 14 ] || fail "could not make a setup code"
-  if grep -q '^[[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=' "$EM/boot/neon.txt"; then
-    sed -i "s/^\([[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=\).*/\1$CODE/" "$EM/boot/neon.txt" || fail "writing the setup code"
-  else
-    printf '\nNEON_SETUP_PASSWORD=%s\n' "$CODE" >> "$EM/boot/neon.txt" || fail "writing the setup code"
-  fi
 fi
 sync; umount "$EM"
 say "the eMMC's root is UUID $NEW"
 
 # 4. Done
-{ echo "Neon was written to this Nebra's eMMC on $(date -u '+%F %T') UTC."
-  [ -z "$CODE" ] || echo "Setup code (the setup page asks for it once): $CODE"
-} > "$BOOT/neon-flash-done.txt"
+echo "Neon was written to this Nebra's eMMC on $(date -u '+%F %T') UTC." > "$BOOT/neon-flash-done.txt"
 say "DONE. The board powers off now: take the card out, close the lid and power it on."
 save_log; umount "$BOOT"; sync
 sleep 3

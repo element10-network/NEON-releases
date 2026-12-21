@@ -13,8 +13,14 @@ without any input:
  3. gives the eMMC's root file system its own UUID and puts neon.txt on it;
  4. powers off (about 11 minutes with the backup, 2 without).
 Then take the card out, close the lid, connect the network cable and power on: it starts from the eMMC and
-installs the atom (up to 30 minutes), then open neon.directory.
-neon-flash-done.txt here holds the setup code the setup page asks for (unless neon.txt gave one).
+installs the atom (up to 30 minutes), then open neon.directory and finish its setup page AT ONCE: until it
+is saved the atom is open to anyone on your network, and whoever saves it first owns it. If the page will
+not let you (it asks to log in, or says it is set up, and it was not you), someone else did: delete
+neon-flash-done.txt here and run the card again. NEON_SETUP_PASSWORD in neon.txt prevents it.
+neon-flash-done.txt here says when the eMMC was written.
+Left in, the card starts again (the eMMC's new bootloader looks at the card first), sees neon-flash-done.txt
+and only powers off: take it out. To install again later (a reinstall), delete neon-flash-done.txt here,
+put the card in and power on: it writes the eMMC again.
 Progress: the serial console (UART2, 1500000 baud) and the HDMI screen show "neon-flash:" lines;
 neon-flash.log lands here at the end (or on failure, when it stops and does not power off).
 

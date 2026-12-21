@@ -6,14 +6,17 @@
 # atom's own Wi-Fi (Neon Setup ..., after 2 minutes) from a phone and choose the Wi-Fi on the page
 # that opens: the atom joins it and installs.
 # The outcome of the install is written to neon-status.txt next to this file.
+# Set it up AS SOON AS THE INSTALL IS DONE: until its setup page is saved, the atom is open to anyone on
+# your network (or on its setup Wi-Fi), and whoever saves it first owns it. If the page will not let you
+# set it up (it asks to log in, or says it is set up, and it was not you), someone else did: write this
+# card again and start over (or set NEON_SETUP_PASSWORD below first).
 #
 # Only for other cases (KEY=VALUE, one per line; empty means the default):
 
-# A setup password (8 to 63 characters). The atom's setup Wi-Fi ("Neon Setup ...") needs it, and
-# the setup page asks for it once: nobody who finds the atom before you can set it up as theirs.
-# Empty: the atom makes one (12 letters and digits, like 7KQ4-M2XP-9HTR) and writes it in neon-status.txt on this card at its first
-# start (read it on any computer). Writing your Wi-Fi in Raspberry Pi Imager (or below) also
-# avoids the setup Wi-Fi.
+# A setup password (8 to 63 characters), if you want one: the atom's setup Wi-Fi ("Neon Setup ...")
+# then needs it, and the setup page asks for it once, so nobody who finds the atom before you can
+# set it up as theirs. Empty (the default): no password, an open setup Wi-Fi, and the setup page asks
+# for nothing. Writing your Wi-Fi in Raspberry Pi Imager (or below) also avoids the setup Wi-Fi.
 # Letters, digits, spaces and the usual signs only. At its first start the atom keeps it (the setup
 # Wi-Fi's password later too) and empties this line, so it is not left readable on the card.
 NEON_SETUP_PASSWORD=
