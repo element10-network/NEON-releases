@@ -4,7 +4,7 @@
 # (optional), writes Neon to it and powers off. Card 11, built by hand on 2026-12-19, as a script:
 #   - the eMMC's image, neon-emmc.img.xz: Armbian Trixie minimal for the Rock Pi 4B+ with the SPI and I2C
 #     overlays, /etc/neon-device and the Pi image's first-boot installer (neon-firstboot);
-#   - the card: partition 1 the same Armbian with neon-flash.service (no boot.scr, no resize), partition 4
+#   - the card: partition 1 the same Armbian with neon-flash.service (no resize), partition 4
 #     a FAT32 FLASH-BOOT with the kernel, the dtb, the initrd (with a fixed /init and a bootconfig),
 #     resinOS_uEnv.txt, balena-image-flasher, neon-emmc.img.xz and neon.txt.
 # Nothing runs inside the image (no chroot): any Linux machine, as root, with loop devices.
@@ -62,10 +62,20 @@ umount_p1() {
     detach "$P1_DEV"
 }
 # Root's password locked (Armbian's is 1234, and its sshd lets root in with it: anyone on the network
-# could). SSH for a person: NEON_SSH_* in neon.txt. A console's autologin still asks for a new one.
+# could). SSH for a person: NEON_SSH_* in neon.txt.
 lock_root() {
     sed -i 's/^root:\([^:!*][^:]*\):/root:!\1:/' "$MNT/etc/shadow"
     grep -q '^root:[!*]' "$MNT/etc/shadow" || fail "root's password not locked"
+}
+# No Armbian first-login wizard (owner 2026-12-20: "users won't do that"): it logged root in on the
+# screen and asked for a password, a user, a time zone. Nobody sits at a Nebra; the screen shows Neon's
+# own progress instead (neon-firstboot.sh, neon-flash.sh) above a plain login prompt.
+no_wizard() {
+    rm -f "$MNT/root/.not_logged_in_yet"
+    rm -f "$MNT/etc/systemd/system/getty@.service.d/override.conf" "$MNT/etc/systemd/system/serial-getty@.service.d/override.conf"
+    rmdir "$MNT/etc/systemd/system/getty@.service.d" "$MNT/etc/systemd/system/serial-getty@.service.d" 2>/dev/null || true
+    [ ! -e "$MNT/root/.not_logged_in_yet" ] || fail "the first-login wizard is still on"
+    ! grep -rqs -- '--autologin' "$MNT/etc/systemd/system" || fail "a console still logs root in by itself"
 }
 le32() {
     # shellcheck disable=SC2059
@@ -111,6 +121,7 @@ install -m 644 "$NEBRA/neon.txt" "$MNT/boot/neon.txt"
 git -C "$REPO" rev-parse --short HEAD 2>/dev/null > "$MNT/opt/neon/image/commit" || echo unknown > "$MNT/opt/neon/image/commit"
 echo "$BASE_URL $BASE_SHA256" > "$MNT/opt/neon/image/base"
 lock_root
+no_wizard
 umount_p1 "the eMMC's image"
 EMMC_SIZE=$(stat -c %s "$IMG")
 xz -T0 -9 -c "$IMG" > "$WORK/neon-emmc.img.xz"
@@ -150,8 +161,11 @@ n=$(stat -c %s "$WORK/bootconfig")
 head -c $((((n + 4) / 4) * 4 - n)) /dev/zero >> "$WORK/bootconfig"
 SUM=$(od -An -v -tu1 "$WORK/bootconfig" | tr -s ' ' '\n' | awk '{ s += $1 } END { print s }')
 { cat "$WORK/bootconfig"; le32 "$(stat -c %s "$WORK/bootconfig")"; le32 "$SUM"; printf '#BOOTCONFIG\n'; } >> "$F4/initrd.img"
-# Once the eMMC holds Armbian's U-Boot (it looks at the card first), the card no longer boots: no boot.scr.
-rm -f "$B/boot.scr" "$B/boot.cmd"
+# boot.scr stays (owner 2026-12-20): once the eMMC holds Armbian's U-Boot (it looks at the card first, and
+# finds /boot/boot.scr on partition 1), the card still boots, to write the eMMC again (a reinstall, the
+# test bench). balena's U-Boot never reads it: resinOS_uEnv.txt boots from partition 4. A card left in
+# after its flash does not write again: neon-flash.sh stops at neon-flash-done.txt.
+[ -f "$B/boot.scr" ] || fail "no /boot/boot.scr on the card"
 # Partition 1 keeps its size: the backup partition goes behind partition 4.
 rm -f "$MNT/etc/systemd/system/multi-user.target.wants/armbian-resize-filesystem.service"
 ln -sf /dev/null "$MNT/etc/systemd/system/armbian-resize-filesystem.service"
@@ -166,6 +180,7 @@ for t in zstd sfdisk partx wipefs blkdiscard tune2fs mkfs.ext4 xz; do
     [ -e "$MNT/usr/bin/$t" ] || [ -e "$MNT/usr/sbin/$t" ] || fail "the card's Armbian has no $t (the flasher needs it)"
 done
 lock_root
+no_wizard
 umount_p1 "the card"
 sed "s/@ROOT_UUID@/$ROOT_UUID/" "$NEBRA/resinOS_uEnv.txt" > "$F4/resinOS_uEnv.txt"
 grep -q "root=UUID=$ROOT_UUID " "$F4/resinOS_uEnv.txt" || fail "resinOS_uEnv.txt"

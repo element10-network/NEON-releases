@@ -21,6 +21,8 @@ status() {
       echo "($(date -u '+%F %T') UTC; full log: $LOG)"; echo
       tail -n 30 "$LOG"; } > "$STATUS"
     sync
+    # And on the screen (a Nebra's eMMC cannot be read from a computer, and there is no wizard there).
+    printf '\r\nNeon atom setup (%s): %s\r\n' "$(hostname)" "$1" > /dev/tty1 2>/dev/null || true
 }
 
 # KEY=VALUE lines; only these keys. A comment after the value (# ...) and spaces around it
@@ -194,26 +196,15 @@ if [ -n "$SSH_USER" ]; then
     echo "SSH on for $SSH_USER"
 fi
 # The setup password (owner 2026-11-08): the setup Wi-Fi's password, and the setup code the
-# panel's setup page asks for (whoever else reaches the open panel first cannot set the atom up as
-# theirs). Empty: an open setup Wi-Fi and no code, as before (a key backup is then restored only
-# after the setup).
+# panel's setup page asks for. Optional (owner 2026-12-21: someone else on the network taking the
+# panel first is too rare to make every owner read a code off the card; the RAK's card is inside the
+# box): empty means an open setup Wi-Fi and no code, as before 2026-11-10 (a key backup is then
+# restored only after the setup). A first boot run again (an install that failed, a power cut) finds
+# neon.txt's field emptied below and takes the kept one.
 SETUP_PW=$(raw NEON_SETUP_PASSWORD | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-# None given (owner 2026-11-10): one is made and written in neon-status.txt on the card
-# (read it on any computer): never an open setup Wi-Fi nor a panel anyone near can set up first.
-# A first boot run again (an install that failed, a power cut) finds neon.txt's field emptied below
-# and takes the kept one: shown in neon-status.txt only if it was made here, never the owner's own
-# password (review 2026-11-15).
-if [ -z "$SETUP_PW" ]; then
-    if [ -s /opt/neon/setup-code ]; then
-        SETUP_PW=$(cat /opt/neon/setup-code)
-        [ -e /opt/neon/setup-code.made ] && SETUP_PW_MADE=$SETUP_PW
-    else
-        # 12 letters and digits in groups of four, none that look alike (owner 2026-11-15).
-        SETUP_PW=$(tr -dc 23456789ABCDEFGHJKLMNPQRSTUVWXYZ < /dev/urandom 2>/dev/null | head -c 12 | sed 's/\(....\)\(....\)\(....\)/\1-\2-\3/')
-        # Never an empty one (an open setup Wi-Fi and panel).
-        [ "${#SETUP_PW}" = 14 ] || { status "could not make a setup code: restart"; exit 1; }
-        SETUP_PW_MADE=$SETUP_PW
-    fi
+if [ -z "$SETUP_PW" ] && [ -s /opt/neon/setup-code ]; then
+    SETUP_PW=$(cat /opt/neon/setup-code)
+    [ -e /opt/neon/setup-code.made ] && SETUP_PW_MADE=$SETUP_PW
 fi
 if [ -n "$SETUP_PW" ]; then
     case ${#SETUP_PW} in

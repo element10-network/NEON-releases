@@ -1,12 +1,15 @@
 # Neon atom on a Nebra ROCK Pi 4 Indoor. NOTHING HERE NEEDS CHANGING in Europe: the flasher copies this
 # file onto the eMMC. After it, the Nebra names itself, installs itself over the network cable (up to
 # 30 minutes; it has no setup Wi-Fi) and is then found at neon.directory, where its setup page asks for
-# everything else. The setup code that page asks for is in neon-flash-done.txt next to this file once
-# the flasher is done (unless you set NEON_SETUP_PASSWORD below).
+# everything else. Set it up AS SOON AS THE INSTALL IS DONE: until its setup page is saved, the atom is
+# open to anyone on your network, and whoever saves it first owns it. If the page will not let you set
+# it up (it asks to log in, or says it is set up, and it was not you), someone else did: run this card
+# again (delete neon-flash-done.txt first) and start over (or set NEON_SETUP_PASSWORD below first).
 #
 # Only for other cases (KEY=VALUE, one per line; empty means the default):
 
-# A setup password (8 to 63 characters) for the setup page, instead of the code the flasher makes.
+# A setup password (8 to 63 characters), if you want one: the setup page then asks for it once, so
+# nobody else on your network can set the atom up first. Empty (the default): it asks for nothing.
 # Letters, digits, spaces and the usual signs only.
 NEON_SETUP_PASSWORD=
 
