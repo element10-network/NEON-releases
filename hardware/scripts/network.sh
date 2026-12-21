@@ -47,6 +47,9 @@ systemctl restart avahi-daemon
 echo "==> Port 80 to the panel"
 if [ -f "$PREFIX/neond.env" ] && ! grep -q -- '--web-redirect' "$PREFIX/neond.env"; then
     sed -i 's/^\(NEOND_ARGS=.*\)$/\1 --web-redirect 0.0.0.0:80/' "$PREFIX/neond.env"
+    # A running neond listens on port 80 only once started again (review 2026-12-21). (From setup.sh it
+    # is stopped here: nothing happens.)
+    systemctl try-restart neond || true
 fi
 
 if command -v nmcli >/dev/null && nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi; then

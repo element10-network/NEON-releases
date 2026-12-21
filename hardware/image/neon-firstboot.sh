@@ -25,6 +25,11 @@ status() {
     printf '\r\nNeon atom setup (%s): %s\r\n' "$(hostname)" "$1" > /dev/tty1 2>/dev/null || true
 }
 
+# What to do about a mistake in neon.txt. A Nebra's file is on its eMMC, which no computer reads: it is
+# corrected on the flasher card (neon-flash.sh checks it there first; review 2026-12-21).
+FIX="fix it and restart"
+[ -s /etc/neon-device ] && FIX="fix it on the flasher card (FLASH-BOOT), delete neon-flash-done.txt there and run the card again"
+
 # KEY=VALUE lines; only these keys. A comment after the value (# ...) and spaces around it
 # are ignored; a value with other characters stops the setup (rather than installing with
 # the defaults, e.g. EU868 on a US station).
@@ -35,7 +40,7 @@ get() {
     # is allowed) and fails.
     case "$v" in
         *[!A-Za-z0-9_./:-]*)
-            status "neon.txt: $1 has characters that are not allowed: fix it and restart"
+            status "neon.txt: $1 has characters that are not allowed: $FIX"
             exit 1
             ;;
     esac
@@ -147,26 +152,28 @@ SSH_HASH=$(raw NEON_SSH_HASH | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 SSH_KEY=$(raw NEON_SSH_KEY | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 if [ -n "$SSH_USER" ]; then
     if ! printf '%s' "$SSH_USER" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$'; then
-        status "neon.txt: NEON_SSH_USER must be lowercase letters, digits, - and _ (at most 32): fix it and restart"
+        status "neon.txt: NEON_SSH_USER must be lowercase letters, digits, - and _ (at most 32): $FIX"
         exit 1
     fi
     case "$SSH_HASH" in ''|'$6$'*|'$5$'*|'$y$'*) ;; *)
-        status "neon.txt: NEON_SSH_HASH must be a password hash from: openssl passwd -6 (it starts with \$6\$): fix it and restart"
+        status "neon.txt: NEON_SSH_HASH must be a password hash from: openssl passwd -6 (it starts with \$6\$): $FIX"
         exit 1 ;;
     esac
     case "$SSH_KEY" in ''|ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *|sk-ssh-ed25519@openssh.com\ *|sk-ecdsa-sha2-*\ *) ;; *)
-        status "neon.txt: NEON_SSH_KEY must be a public key line (ssh-ed25519 AAAA...): fix it and restart"
+        status "neon.txt: NEON_SSH_KEY must be a public key line (ssh-ed25519 AAAA...): $FIX"
         exit 1 ;;
     esac
     # (A run after an earlier one that applied the hash and took it out of neon.txt: the user
     # already exists, with its password.)
     if [ -z "$SSH_HASH" ] && [ -z "$SSH_KEY" ] && ! id "$SSH_USER" >/dev/null 2>&1; then
-        status "neon.txt: NEON_SSH_USER needs NEON_SSH_HASH or NEON_SSH_KEY (else nobody could log in): fix it and restart"
+        status "neon.txt: NEON_SSH_USER needs NEON_SSH_HASH or NEON_SSH_KEY (else nobody could log in): $FIX"
         exit 1
     fi
-    id "$SSH_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo "$SSH_USER"
+    # ("Neon login" marks it as made by neon: a reset from the panel removes it with its home.)
+    id "$SSH_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo -c "Neon login" "$SSH_USER"
     usermod -aG sudo "$SSH_USER"
     [ -z "$SSH_HASH" ] || usermod -p "$SSH_HASH" "$SSH_USER"
+    sync
     # Applied to the user: the hash leaves the card's open partition now, whatever happens below.
     sed -i 's/^\([[:space:]]*NEON_SSH_HASH[[:space:]]*=\).*/\1/' "$CONF"
     case "$(getent shadow "$SSH_USER" 2>/dev/null | cut -d: -f2)" in '$'*) HAS_PASSWORD=1 ;; *) HAS_PASSWORD= ;; esac
@@ -209,12 +216,12 @@ fi
 if [ -n "$SETUP_PW" ]; then
     case ${#SETUP_PW} in
         [8-9] | [1-5][0-9] | 6[0-3]) ;;
-        *) status "neon.txt: NEON_SETUP_PASSWORD needs 8 to 63 characters: fix it and restart"; exit 1 ;;
+        *) status "neon.txt: NEON_SETUP_PASSWORD needs 8 to 63 characters: $FIX"; exit 1 ;;
     esac
     # Printable ASCII only, as a Wi-Fi password (the setup page sends it in a header, which
     # carries nothing else).
     if printf '%s' "$SETUP_PW" | LC_ALL=C grep -q '[^ -~]'; then
-        status "neon.txt: NEON_SETUP_PASSWORD may have letters, digits, spaces and the usual signs only (no accented letters): fix it and restart"
+        status "neon.txt: NEON_SETUP_PASSWORD may have letters, digits, spaces and the usual signs only (no accented letters): $FIX"
         exit 1
     fi
     mkdir -p /opt/neon
@@ -223,6 +230,7 @@ if [ -n "$SETUP_PW" ]; then
     # The installed atom's setup Wi-Fi (neon-hotspot.sh) keeps the same password.
     q=$(printf '%s' "$SETUP_PW" | sed "s/'/'\\\\''/g")
     (umask 077 && printf "HOTSPOT_PASSWORD='%s'\n" "$q" > /opt/neon/hotspot.conf)
+    sync
     # Kept on the atom now: not left readable on the card's open partition (a password reused
     # elsewhere; neon-status.txt shows the code for the setup page).
     sed -i 's/^\([[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=\).*/\1/' "$CONF"
@@ -274,7 +282,12 @@ until getent hosts api.github.com >/dev/null 2>&1; do
     if [ -z "$WDEV" ] || ! command -v python3 >/dev/null \
         || systemctl is-enabled -q neon-hotspot 2>/dev/null; then
         # (An install cut short already set up the installed hotspot: that one runs it.)
-        [ "$i" -eq 24 ] && status "no network yet: the first start needs one (connect the network cable, or Wi-Fi in neon.txt or Raspberry Pi Imager with its country); still waiting"
+        # Without NetworkManager (a Nebra) there is only the cable (review 2026-12-21).
+        if [ "$i" -eq 24 ] && command -v nmcli >/dev/null; then
+            status "no network yet: the first start needs one (connect the network cable, or Wi-Fi in neon.txt or Raspberry Pi Imager with its country); still waiting"
+        elif [ "$i" -eq 24 ]; then
+            status "no network yet: the first start needs one (connect the network cable); still waiting"
+        fi
     elif [ -f "$RUN/joined" ]; then
         # Just joined from the page: 3 minutes for the internet before the hotspot opens again.
         rm -f "$RUN/joined"
@@ -320,6 +333,7 @@ ap_on && ap_stop
 
 status "installing (the packet forwarder is built here: up to 30 minutes)"
 tries=0
+# (setup.sh first repairs what a power cut in an earlier try left of the packages and the scripts.)
 until NEON_FIRSTBOOT=1 sh /opt/neon/image/setup.sh; do
     tries=$((tries + 1))
     if [ "$tries" -ge 3 ]; then
@@ -330,6 +344,8 @@ until NEON_FIRSTBOOT=1 sh /opt/neon/image/setup.sh; do
     sleep 60
 done
 
+# (What was installed is on the disk before the mark that says so: review 2026-12-21.)
+sync
 touch "$DONE"
 # Installed (over a cable, with the Wi-Fi not joined): the password does not stay on the card.
 sed -i 's/^\([[:space:]]*NEON_WIFI_PASSWORD[[:space:]]*=\).*/\1/' "$CONF"

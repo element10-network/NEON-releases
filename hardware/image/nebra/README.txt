@@ -5,6 +5,8 @@ Before: if you like, edit neon.txt here (a setup password, SSH, the region; noth
 What it does: put it in the Nebra (with balenaOS on the eMMC), connect nothing but power and power on.
 balena's bootloader sees balena-image-flasher here and starts the card. Armbian on partition 1 then,
 without any input:
+ 0. checks neon.txt: with a mistake in it, it stops before it writes anything (the reason is on the HDMI
+    screen and in neon-flash.log here). Correct neon.txt and run the card again;
  1. because "backup-emmc" is here: creates partition 2 (NEON-BACKUP) on the rest of the card and saves the
     whole eMMC there (emmc.img.zst, its sha256 and the partition table), checked against the eMMC. Delete
     backup-emmc to skip it (a card with a backup on it already skips it too);
