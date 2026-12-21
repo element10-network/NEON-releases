@@ -201,7 +201,11 @@ firewall() {
     # A port is 1 to 65535: nft refuses the whole file otherwise (review 2026-11-19).
     port_ok() { case "$1" in "" | *[!0-9]*) return 1 ;; esac; [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
     ports=$(conf PORT)
-    port_ok "$ports" || ports=22
+    if ! port_ok "$ports"; then
+        # (Said, not only taken as 22: posting would fail for no visible reason, review 2026-12-21.)
+        [ -z "$ports" ] || echo "PORT in $CONF is not a port ($ports): only 22 is open, so nothing can be posted until it is corrected" >&2
+        ports=22
+    fi
     for u in "$(conf URL)" "$(conf HELIUM_RPC)" "$(conf EXPLORE)"; do
         p=$(url_port "$u")
         if port_ok "$p"; then ports="$ports, $p"; elif [ -n "$p" ]; then echo "not a port, left out of the firewall: $p" >&2; fi
@@ -248,7 +252,12 @@ EOF
 }
 
 # ---- status ----
-conf() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1 | sed "s/^[\"']//; s/[\"']\$//"; }
+# A setting as neon-post.sh reads it (it sources the file): what is between the quotes, or up to the
+# first space (a comment behind it, a space at the end; review 2026-12-21). The monitor's conf() below
+# does the same.
+conf() { sed -n "s/^[[:blank:]]*$1=//p" "$CONF" 2>/dev/null | tail -n 1 | sed "s/^\"\([^\"]*\)\".*/\1/; t
+s/^'\([^']*\)'.*/\1/; t
+s/[[:blank:];].*//"; }
 # An address as shown on the screen: its scheme and host only (an RPC address can carry an API key in
 # its path, query or user part; review 2026-11-19). A name such as devnet as it is.
 # (The user part up to the last @ before the path: a password may hold an @ itself.)
@@ -515,13 +524,16 @@ def save_messages(msgs):
 
 
 def conf(key):
-    """A setting from post.conf (KEY=VALUE, quoted or not; the last one counts)."""
+    """A setting from post.conf (KEY=VALUE, quoted or not; the last one counts), as the shell's conf() above."""
     value = ""
     try:
         with open(CONF, encoding="utf-8", errors="replace") as f:
             for line in f:
+                line = line.lstrip(" \t").rstrip("\n")
                 if line.startswith(key + "="):
-                    value = line[len(key) + 1:].strip().strip("\"'")
+                    value = line[len(key) + 1:]
+                    quoted = re.match(r"""(["'])(.*?)\1""", value)
+                    value = quoted.group(2) if quoted else re.split("[ \t;]", value)[0]
     except OSError:
         pass
     return value

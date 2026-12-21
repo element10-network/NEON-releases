@@ -4,7 +4,7 @@
 # (optional), writes Neon to it and powers off. Card 11, built by hand on 2026-12-19, as a script:
 #   - the eMMC's image, neon-emmc.img.xz: Armbian Trixie minimal for the Rock Pi 4B+ with the SPI and I2C
 #     overlays, /etc/neon-device and the Pi image's first-boot installer (neon-firstboot);
-#   - the card: partition 1 the same Armbian with neon-flash.service (no resize), partition 4
+#   - the card: partition 1 the same Armbian (its own UUID) with neon-flash.service (no resize), partition 4
 #     a FAT32 FLASH-BOOT with the kernel, the dtb, the initrd (with a fixed /init and a bootconfig),
 #     resinOS_uEnv.txt, balena-image-flasher, neon-emmc.img.xz and neon.txt.
 # Nothing runs inside the image (no chroot): any Linux machine, as root, with loop devices.
@@ -30,7 +30,7 @@ fi
 DTB=rk3399-rock-pi-4b-plus.dtb
 
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
-for t in curl xz sfdisk losetup blkid e2fsck mkfs.vfat mcopy cpio gzip truncate od; do
+for t in curl xz sfdisk losetup blkid e2fsck tune2fs mkfs.vfat mcopy cpio gzip truncate od; do
     command -v "$t" >/dev/null || { echo "missing: $t" >&2; exit 1; }
 done
 
@@ -131,8 +131,21 @@ echo "==> The card's partition 1: the flasher"
 IMG=$WORK/card.img
 F4=$WORK/f4
 mkdir -p "$F4" "$WORK/cpio"
+# Its own UUID, not the eMMC's image's (both are one Armbian): with the same, a card started after a power
+# cut in the middle of the flash could take the half-written eMMC for its root, and the flasher never ran
+# (review 2026-12-21). A new one for each build (checked just before: tune2fs wants that).
+CARD_UUID=$(cat /proc/sys/kernel/random/uuid)
+attach "$IMG" "$P1_START" "$P1_SIZE"
+e2fsck -fy "$LOOP_DEV" >/dev/null || [ $? -le 1 ] || fail "e2fsck on the card"
+tune2fs -U "$CARD_UUID" "$LOOP_DEV" >/dev/null || fail "the card's UUID"
+detach "$LOOP_DEV"
 mount_p1 "$IMG"
+[ "$(blkid -p -s UUID -o value "$P1_DEV")" = "$CARD_UUID" ] || fail "the card's UUID"
 B=$MNT/boot
+sed -i "s/$ROOT_UUID/$CARD_UUID/g" "$B/armbianEnv.txt" "$MNT/etc/fstab"
+for f in "$B/armbianEnv.txt" "$MNT/etc/fstab"; do
+    { grep -q "UUID=$CARD_UUID" "$f" && ! grep -q "$ROOT_UUID" "$f"; } || fail "the card's UUID is not in ${f#"$MNT"}"
+done
 KIMG=$(readlink "$B/Image") || fail "no /boot/Image link"
 KVER=${KIMG#vmlinuz-}
 [ "$(sed -n 's/^fdtfile=//p' "$B/armbianEnv.txt")" = "rockchip/$DTB" ] || fail "armbianEnv.txt's fdtfile is not rockchip/$DTB"
@@ -182,8 +195,8 @@ done
 lock_root
 no_wizard
 umount_p1 "the card"
-sed "s/@ROOT_UUID@/$ROOT_UUID/" "$NEBRA/resinOS_uEnv.txt" > "$F4/resinOS_uEnv.txt"
-grep -q "root=UUID=$ROOT_UUID " "$F4/resinOS_uEnv.txt" || fail "resinOS_uEnv.txt"
+sed "s/@ROOT_UUID@/$CARD_UUID/" "$NEBRA/resinOS_uEnv.txt" > "$F4/resinOS_uEnv.txt"
+grep -q "root=UUID=$CARD_UUID " "$F4/resinOS_uEnv.txt" || fail "resinOS_uEnv.txt"
 cp "$NEBRA/balena-image-flasher" "$NEBRA/README.txt" "$NEBRA/neon.txt" "$F4/"
 # The backup by default (card 11); deleting this file skips it.
 : > "$F4/backup-emmc"

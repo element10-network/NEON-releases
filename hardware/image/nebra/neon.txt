@@ -6,7 +6,8 @@
 # it up (it asks to log in, or says it is set up, and it was not you), someone else did: run this card
 # again (delete neon-flash-done.txt first) and start over (or set NEON_SETUP_PASSWORD below first).
 #
-# Only for other cases (KEY=VALUE, one per line; empty means the default):
+# Only for other cases (KEY=VALUE, one per line; empty means the default). The card checks this file
+# first: if the Nebra does not power off, look in neon-flash.log here for what to correct.
 
 # A setup password (8 to 63 characters), if you want one: the setup page then asks for it once, so
 # nobody else on your network can set the atom up first. Empty (the default): it asks for nothing.

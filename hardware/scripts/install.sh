@@ -10,8 +10,8 @@
 #           ShortFast, ShortSlow, MediumFast, MediumSlow or LongFast on the service channel:
 #           all are 250 kHz wide and share 869.525 MHz there. The panel's other presets
 #           (ShortTurbo, LongModerate, LongSlow) are accepted but leave the service channel
-#           at LongFast's settings, as neond does. US915 takes LongFast only for now,
-#           because each preset has its own frequency there.
+#           at LongFast's settings, as neond does. On US915 the service channel is LongFast's
+#           only for now, because each preset has its own frequency there.
 #
 # With "auto" (the default), the SX1302 HAL is built first and its chip_id
 # tool probes the concentrator. If that fails, the SX1301 HAL is built instead.
@@ -68,7 +68,12 @@ case "$PRESET" in
         SF=11 ;;
     *) die "unsupported preset '$PRESET' (ShortFast, ShortSlow, MediumFast, MediumSlow, LongFast, ShortTurbo, LongModerate or LongSlow)" ;;
 esac
-[ "$REGION" = EU868 ] || [ "$PRESET" = LongFast ] || die "only LongFast is supported for $REGION"
+# (No reason to stop, review 2026-12-21: the panel offers every preset on US915 too, and a rerun of
+# setup.sh passes the one it saved.)
+if [ "$REGION" != EU868 ] && [ "$PRESET" != LongFast ]; then
+    echo "NOTE: on $REGION each preset has its own frequency: the service channel keeps LongFast's settings (as neond does)."
+    SF=11
+fi
 [ "$(id -u)" -eq 0 ] || die "run as root"
 . "$ENV_FILE"
 # A device whose chip is known (NEON_CHIP in its profile) never falls back to the other HAL:
@@ -95,11 +100,15 @@ mkdir -p "$SRC"
 # When the patch file changes, the source is reset to the tag and re-patched, then cleaned.
 # fetch NAME TAG PATCH COMMIT: the tag's commit is checked (a tag can be moved; this runs as root).
 fetch() {
-    # A clone cut short (the power went on the first start): made again, not an error for good.
-    if [ -d "$SRC/$1" ] && ! git -C "$SRC/$1" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    # A clone cut short (the power went on the first start): made again, not an error for good. A cut
+    # while it was patched or built too (.building is still there: git's lock files, empty object
+    # files; review 2026-12-21).
+    if [ -d "$SRC/$1" ] && { [ -e "$SRC/$1.building" ] || ! git -C "$SRC/$1" rev-parse --verify -q HEAD >/dev/null 2>&1; }; then
         echo "$1: an unfinished download, fetched again"
         rm -rf "${SRC:?}/${1:?}"
     fi
+    : > "$SRC/$1.building"
+    sync
     if [ ! -d "$SRC/$1" ]; then
         git clone --depth 1 --branch "$2" "https://github.com/Lora-net/$1.git" "$SRC/$1"
     fi
@@ -114,6 +123,12 @@ fetch() {
         echo "$want" > "$SRC/$1/.neon-patch"
         make -C "$SRC/$1" clean >/dev/null 2>&1 || true
     fi
+}
+
+# built <repo>...: its build is whole and on the disk.
+built() {
+    sync
+    for b in "$@"; do rm -f "$SRC/$b.building"; done
 }
 
 # stage <dir>: copy the reset script and device profile next to a forwarder.
@@ -138,6 +153,7 @@ build_sx1302() {
         make -C "$SRC/sx1302_hal" clean
     fi
     make -C "$SRC/sx1302_hal"
+    built sx1302_hal
     DIR=$PREFIX/sx1302
     stage "$DIR"
     put "$SRC/sx1302_hal/packet_forwarder/lora_pkt_fwd" "$DIR"
@@ -184,6 +200,7 @@ build_sx1301() {
     fi
     make -C "$SRC/lora_gateway"
     make -C "$SRC/packet_forwarder"
+    built lora_gateway packet_forwarder
     DIR=$PREFIX/sx1301
     stage "$DIR"
     put "$SRC/packet_forwarder/lora_pkt_fwd/lora_pkt_fwd" "$DIR"
@@ -200,9 +217,24 @@ mac_eui() {
     echo AA555A0000000000
 }
 
+# A running forwarder has the radio to itself: the probe resets the chip under it, and it would not
+# read its new settings either (review 2026-12-21: this script run alone, as hardware/README.md shows).
+# Stopped from the probe on, started again at the end or if a step fails. (setup.sh has stopped it
+# already and starts it itself.)
+FORWARDER_OFF=""
+forwarder_off() {
+    [ -z "$FORWARDER_OFF" ] || return 0
+    case "$(systemctl is-active neon-forwarder 2>/dev/null)" in active|activating|reloading) ;; *) return 0 ;; esac
+    FORWARDER_OFF=1
+    systemctl stop neon-forwarder
+}
+trap '[ -z "$FORWARDER_OFF" ] || systemctl start neon-forwarder || true' EXIT
+trap 'exit 1' INT TERM HUP
+
 EUI=""
 if [ "$CHIP" != sx1301 ]; then
     build_sx1302
+    forwarder_off
     if find_sx1302; then
         CHIP=sx1302
         echo "SX1302/SX1303 concentrator found on $NEON_SPI, EUI $EUI"
@@ -221,6 +253,7 @@ fi
 if [ "$CHIP" = sx1301 ]; then
     build_sx1301
     EUI=$(mac_eui)
+    forwarder_off
 fi
 
 DIR=$PREFIX/$CHIP
@@ -282,6 +315,13 @@ if grep -q -- "^NEOND_ARGS=.*--channel" "$PREFIX/neond.env"; then
     echo "NOTE: $PREFIX/neond.env sets --channel. For the default $PRESET channel, remove it (neond derives it from the preset)."
 fi
 systemctl daemon-reload
+if [ -n "$FORWARDER_OFF" ]; then
+    # neond after it, for the preset above.
+    systemctl start neon-forwarder
+    FORWARDER_OFF=""
+    systemctl try-restart neond || true
+    echo "The forwarder was running: started again with these settings (and neond, if it was running)."
+fi
 
 cat <<EOF
 

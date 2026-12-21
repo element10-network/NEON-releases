@@ -1,10 +1,12 @@
 #!/bin/bash
 # Neon flasher for the Nebra ROCK Pi 4 Indoor: started from the card under balena's bootloader
 # (hardware/devices/nebra-rockpi4.md, "The flasher"; card 11 ran it on the board 2026-12-19).
+# 0. check neon.txt on FLASH-BOOT, before anything is written (the eMMC's first boot would stop on a
+#    mistake in it, and no computer reads the eMMC);
 # 1. (only if FLASH-BOOT holds "backup-emmc") back up the whole eMMC to a new partition on the card;
 # 2. write neon-emmc.img.xz from FLASH-BOOT to the eMMC and read it back;
-# 3. give the eMMC's root file system its own UUID, so it never clashes with the card's (or a stock
-#    Armbian card's), and put neon.txt from FLASH-BOOT on it;
+# 3. give the eMMC's root file system its own UUID, so it never clashes with a stock Armbian card's (the
+#    image's is Armbian's own; this card has another, build-nebra.sh), and put neon.txt from FLASH-BOOT on it;
 # 4. power off. A card that already did it (neon-flash-done.txt on FLASH-BOOT) only powers off.
 #    (NEON_FLASH_* variables exist only for a test run on loop devices.) On any failure it
 #    stops, keeps the eMMC as far as it got, and does not power off.
@@ -19,6 +21,40 @@ say() {
 save_log() { [ -d "$BOOT" ] && mountpoint -q "$BOOT" && cp "$LOG" "$BOOT/neon-flash.log" && sync; }
 leds() { for l in /sys/class/leds/*; do [ -e "$l/trigger" ] || continue; echo "$1" > "$l/trigger" 2>/dev/null; [ "$1" = none ] && echo 1 > "$l/brightness" 2>/dev/null; done; }
 fail() { say "FAILED: $*"; say "The eMMC was not finished. Nothing powers off; send neon-flash.log from FLASH-BOOT."; save_log; leds none; exit 1; }
+# neon.txt as neon-firstboot.sh takes it: prints what is wrong with it (nothing: it is fine). The rules
+# are that script's (change both), and the region, preset and device setup.sh would refuse (review
+# 2026-12-21). In a subshell: LC_ALL=C counts bytes, as sh does there.
+check_neon_txt() (
+  LC_ALL=C
+  raw() { sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" "$BOOT/neon.txt" | tail -n 1 | tr -d '\r'; }
+  trimmed() { raw "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
+  value() { raw "$1" | sed 's/[[:space:]]#.*$//; s/^[[:space:]]*//; s/[[:space:]]*$//'; }
+  wrong() { echo "$*"; exit 0; }
+  for k in NEON_REGION NEON_PRESET NEON_DEVICE NEON_REF NEON_HELIUM NEON_WIFI_COUNTRY NEON_SSH_USER; do
+    case "$(value "$k")" in *[!A-Za-z0-9_./:-]*) wrong "$k has characters that are not allowed" ;; esac
+  done
+  case "$(value NEON_REGION)" in "" | EU868 | US915) ;; *) wrong "NEON_REGION must be EU868 or US915 (or empty)" ;; esac
+  case "$(value NEON_DEVICE)" in "" | nebra-rockpi4) ;; *) wrong "NEON_DEVICE must be nebra-rockpi4 (or empty)" ;; esac
+  case "$(value NEON_PRESET)" in
+    "" | ShortFast | ShortSlow | MediumFast | MediumSlow | LongFast | ShortTurbo | LongModerate | LongSlow) ;;
+    *) wrong "NEON_PRESET must be ShortFast, ShortSlow, MediumFast, MediumSlow, LongFast, ShortTurbo, LongModerate or LongSlow (or empty)" ;;
+  esac
+  user=$(value NEON_SSH_USER); hash=$(trimmed NEON_SSH_HASH); key=$(trimmed NEON_SSH_KEY)
+  if [ -n "$user" ]; then
+    printf '%s' "$user" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || wrong "NEON_SSH_USER must be lowercase letters, digits, - and _ (at most 32)"
+    # shellcheck disable=SC2016
+    case "$hash" in '' | '$6$'* | '$5$'* | '$y$'*) ;; *) wrong 'NEON_SSH_HASH must be a password hash from: openssl passwd -6 (it starts with $6$)' ;; esac
+    case "$key" in '' | ssh-ed25519\ * | ssh-rsa\ * | ecdsa-sha2-*\ * | sk-ssh-ed25519@openssh.com\ * | sk-ecdsa-sha2-*\ *) ;;
+      *) wrong "NEON_SSH_KEY must be a public key line (ssh-ed25519 AAAA...)" ;;
+    esac
+    [ -n "$hash$key" ] || wrong "NEON_SSH_USER needs NEON_SSH_HASH or NEON_SSH_KEY (else nobody could log in)"
+  fi
+  pw=$(trimmed NEON_SETUP_PASSWORD)
+  if [ -n "$pw" ]; then
+    { [ "${#pw}" -ge 8 ] && [ "${#pw}" -le 63 ]; } || wrong "NEON_SETUP_PASSWORD needs 8 to 63 characters"
+    case "$pw" in *[!\ -~]*) wrong "NEON_SETUP_PASSWORD may have letters, digits, spaces and the usual signs only (no accented letters)" ;; esac
+  fi
+)
 
 leds heartbeat
 say "Neon flasher started"
@@ -46,6 +82,15 @@ if [ -e "$BOOT/neon-flash-done.txt" ]; then
   umount "$BOOT"; sync; sleep 20
   [ -n "${NEON_FLASH_TEST:-}" ] || systemctl poweroff
   exit 0
+fi
+# 0. neon.txt, while it can still be corrected
+if [ -f "$BOOT/neon.txt" ]; then
+  WRONG=$(check_neon_txt)
+  if [ -n "$WRONG" ]; then
+    say "STOPPED, nothing was written to the eMMC. neon.txt: $WRONG."
+    say "Correct neon.txt on FLASH-BOOT on a computer, put the card back and power on again."
+    save_log; umount "$BOOT"; leds none; exit 1
+  fi
 fi
 IMG=$BOOT/neon-emmc.img.xz
 [ -f "$IMG" ] || fail "no neon-emmc.img.xz on FLASH-BOOT"
@@ -105,7 +150,7 @@ udevadm settle 2>/dev/null
 P1=${EMMC}p1
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -b "$P1" ] && break; sleep 1; done
 [ -b "$P1" ] || fail "no ${P1} after writing"
-# The image's own UUID (the same as the card's: both are the same Armbian), read from what was written.
+# The image's own UUID (Armbian's, the same in every copy of it), read from what was written.
 OLD=$(blkid -p -s UUID -o value "$P1")
 [ -n "$OLD" ] || fail "no UUID on ${P1}"
 e2fsck -fy "$P1" >> "$LOG" 2>&1; [ $? -le 1 ] || fail "e2fsck on the eMMC"

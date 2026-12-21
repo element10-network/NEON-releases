@@ -7,7 +7,8 @@
 #   sudo hardware/scripts/helium.sh <device> [region]
 #
 #   device  rak-v2 (see hardware/devices/; needs NEON_ECC_I2C_BUS)
-#   region  EU868 (default) or US915: used until Helium sends the asserted one
+#   region  EU868 or US915 (default: the atom's; Helium's settings already here keep theirs): used
+#           until Helium sends the asserted one
 #
 # Proof of Coverage is retired (HIP 149), so beacons stay off ([poc] disable = true);
 # the hotspot carries LoRaWAN data for Helium sensors and keeps its data-transfer rewards.
@@ -33,6 +34,9 @@ UNIT=/etc/systemd/system/helium-gateway.service
 TOML=$PREFIX/neond.toml
 ENV=$PREFIX/neond.env
 LORAWAN=127.0.0.1:1680
+# There while this script is between the unit file and its last step: an install cut there (power) is done
+# again by setup.sh, which otherwise takes the unit file for "installed" or "removed" (review 2026-12-21).
+UNFINISHED=$PREFIX/helium.installing
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
 [ $# -ge 1 ] || die "usage: $0 <device> [EU868|US915]   or   $0 --remove"
@@ -56,6 +60,7 @@ set_lorawan() {
 
 if [ "$1" = "--remove" ]; then
     systemctl disable --now helium-gateway 2>/dev/null || true
+    rm -f "$UNFINISHED"
     set_lorawan ""
     systemctl restart neond 2>/dev/null || true
     echo "Helium gateway stopped and disabled; LoRaWAN pass-through off. Files stay in $GW_DIR and $CONF_DIR."
@@ -71,7 +76,15 @@ neond --help 2>/dev/null | grep -q -- '--lorawan' \
     || die "finish the station's first-run setup in its panel first (no $TOML yet)"
 
 DEVICE=$1
-REGION=${2:-EU868}
+# No region given: the atom's (as setup.sh finds it), else EU868 (review 2026-12-21: run again without
+# one, as docs/INSTALL.md shows, it put a US915 hotspot on EU868).
+REGION=${2:-}
+if [ -z "$REGION" ]; then
+    REGION=$(sed -n 's/^NEOND_ARGS=.*--region \([A-Za-z0-9_]*\).*/\1/p' "$ENV" 2>/dev/null | tail -n 1 || true)
+    [ -n "$REGION" ] || REGION=$(sed -n 's/^region *= *"\([A-Za-z0-9_]*\)".*/\1/p' "$TOML" 2>/dev/null | head -n 1 || true)
+    [ -n "$REGION" ] || REGION=$(sed -n 's/^Description=.*forwarder (.*, \([A-Z0-9]*\))$/\1/p' /etc/systemd/system/neon-forwarder.service 2>/dev/null || true)
+    case "$REGION" in US|US915) REGION=US915 ;; *) REGION=EU868 ;; esac
+fi
 ENV_FILE=$HW/devices/$DEVICE.env
 # A device name only (review 2026-11-23: a "../" in it sourced a file outside the checked scripts).
 case "$DEVICE" in "" | *[!a-z0-9-]*) die "unknown device '$DEVICE' (a name of hardware/devices/)" ;; esac
@@ -126,12 +139,14 @@ if [ ! -f "$CONF" ]; then
         grep -q "^$want" "$CONF.new" || die "could not set '$want' in Helium's settings.toml (format changed?)"
     done
     mv "$CONF.new" "$CONF"
-elif ! grep -q "^region = \"$REGION\"" "$CONF"; then
-    # Kept (it may hold the owner's changes), but the region asked for now is set.
+elif [ -n "${2:-}" ] && ! grep -q "^region = \"$REGION\"" "$CONF"; then
+    # Kept (it may hold the owner's changes), but the region asked for now (if one is) is set.
     sed -i "s|^#* *region = .*|region = \"$REGION\"|" "$CONF"
     echo "region in $CONF set to $REGION"
 fi
 
+: > "$UNFINISHED"
+sync
 cat > "$UNIT" <<EOF
 [Unit]
 Description=Helium gateway (gateway-rs), fed LoRaWAN traffic by neond
@@ -151,6 +166,8 @@ systemctl enable helium-gateway
 systemctl restart helium-gateway
 
 set_lorawan "$LORAWAN"
+sync
+rm -f "$UNFINISHED"
 systemctl restart neond 2>/dev/null || true
 
 sleep 5

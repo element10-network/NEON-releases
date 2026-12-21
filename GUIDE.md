@@ -32,12 +32,16 @@ not do it), someone else got there first: write the SD card again (for a Nebra, 
 over.
 
 1. On a computer or phone on the same network, open **neon.directory**: it lists the atoms on your
-   network. A new atom shows "Getting its certificate" for a few minutes, then **Open**.
+   network. For a new atom it asks for your **invite code** (XXXX-XXXX, from your sign-up at element10.network):
+   type it there and press **Use the code**. The atom shows "Code accepted" for a few minutes, then **Open**.
+   No code at hand? The atom still opens at **http://*atom name*.local** on your own network, and its setup page
+   has a field for the code too.
 2. Only if you wrote a setup password in `neon.txt` on the SD card (`NEON_SETUP_PASSWORD`; there is none by
    default) the page first asks for it, as a **setup code**; it also opens the **Neon Setup** Wi-Fi then.
    An atom reset by its owner asks for the code the reset showed them: ask whoever gave you the atom.
 3. The setup page is one page: **Network connection** (Cable or Wi-Fi), **your name** (the atom names
-   itself), the **Meshtastic preset**, a **panel password**, then **Payout wallet** and **Position**. The preset must be the one the
+   itself), the **Invite code** (only if you have not typed it at neon.directory), the **Meshtastic preset**, a
+   **panel password**, then **Payout wallet** and **Position**. The preset must be the one the
    Meshtastic users near you use: it often differs from region to region (in Poland from one area to the
    next), so ask your local Meshtastic group. With the wrong one the atom hears nothing. You can change it
    later under **Settings → Meshtastic → Radio**.
@@ -55,8 +59,6 @@ A printable sheet to keep with the atom (setup in short and a test checklist): [
 
 - **Atom** page: photons today and this week, and **Claim NEON** once an epoch is out (weekly).
 - **Plasma** page: messages with other operators, the # Earth channel, photos, voice notes and GIFs.
-- **Community** page: votes on what the network should do. Each atom with a hotspot chip has one vote, and
-  can open a vote of its own. Votes are public.
 - **Meshtastic** page: what your atom hears on the radio.
 - **Updates install by themselves** at night (03:00 to 05:00 UTC). You can turn that off under
   **Settings → Updates**, and install by hand there.
@@ -79,7 +81,8 @@ network holds about you: write to **neon-testers@enzyme42.com**.
 
 ## 5. Giving it back or passing it on
 
-**Settings → Reset atom**, type RESET and confirm, with the atom online. It retires its key on the
+With the atom online: **Settings → Show advanced settings** (at the bottom) **→ Reset atom**, type RESET and
+confirm. It retires its key on the
 network, wipes your settings, messages, wallet and Wi-Fi, and starts as new.
 
 ## If something is wrong

@@ -17,6 +17,8 @@ ProtectControlGroups=yes
 # Always: a new binary that exits cleanly at once must be counted by the update guard too.
 Restart=always
 RestartSec=5
+# systemd's own 1,024 are fewer than the connections an electrode takes.
+LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target

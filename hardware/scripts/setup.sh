@@ -42,9 +42,15 @@ ENV_ARGS=$(sed -n 's/^NEOND_ARGS=//p' "$PREFIX/neond.env" 2>/dev/null || true)
 OLD_PRESET=$(sed -n 's/^preset *= *"\([A-Za-z]*\)".*/\1/p' "$PREFIX/neond.toml" 2>/dev/null | head -n 1 || true)
 [ -n "$OLD_PRESET" ] || OLD_PRESET=$(sed -n 's/^NEON_PRESET=\([A-Za-z]*\).*/\1/p' "$PREFIX/neond.env" 2>/dev/null | tail -n 1 || true)
 [ -n "$OLD_PRESET" ] || OLD_PRESET=$(printf '%s' "$ENV_ARGS" | sed -n 's/.*--preset \([A-Za-z]*\).*/\1/p')
-case "$(printf '%s' "$ENV_ARGS" | sed -n 's/.*--region \([A-Za-z0-9_]*\).*/\1/p')" in
-    US) OLD_REGION=US915 ;;
-    EU_868) OLD_REGION=EU868 ;;
+# The region: neond's own (--region, else the panel's in neond.toml), else the forwarder's (review
+# 2026-12-21: an atom set up with install.sh has no --region, and a US one went to EU868). The same in
+# helium.sh.
+OLD_REGION=$(printf '%s' "$ENV_ARGS" | sed -n 's/.*--region \([A-Za-z0-9_]*\).*/\1/p')
+[ -n "$OLD_REGION" ] || OLD_REGION=$(sed -n 's/^region *= *"\([A-Za-z0-9_]*\)".*/\1/p' "$PREFIX/neond.toml" 2>/dev/null | head -n 1 || true)
+[ -n "$OLD_REGION" ] || OLD_REGION=$(sed -n 's/^Description=.*forwarder (.*, \([A-Z0-9]*\))$/\1/p' /etc/systemd/system/neon-forwarder.service 2>/dev/null || true)
+case "$OLD_REGION" in
+    US|US915) OLD_REGION=US915 ;;
+    EU_868|EU868) OLD_REGION=EU868 ;;
     *) OLD_REGION="" ;;
 esac
 # The device the last install found its radio on (review 2026-11-16: run again without NEON_DEVICE,
@@ -71,8 +77,18 @@ command -v apt-get >/dev/null || die "this installer needs Raspberry Pi OS or an
 
 step "Packages"
 # On a first boot apt-daily may hold the lock for a while: wait for it.
-apt-get -o DPkg::Lock::Timeout=300 update -q
-apt-get -o DPkg::Lock::Timeout=300 install -y -q git build-essential curl ca-certificates openssl jq
+apt_get() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" </dev/null; }
+# A power cut in an earlier install left dpkg interrupted, and every later one refused to start for
+# good (review 2026-12-21): what was unpacked is configured, a package cut in half unpacked again.
+DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null || true
+# (Package lists cut short: fetched again from nothing.)
+apt_get update -q || { rm -rf /var/lib/apt/lists/*; apt_get update -q; }
+apt_get -f install -y -q || true
+# (A download cut short that apt takes for whole: thrown away, once more.)
+apt_get install -y -q git build-essential curl ca-certificates openssl jq || {
+    apt-get clean || true
+    apt_get install -y -q git build-essential curl ca-certificates openssl jq
+}
 
 # GitHub token, for the private source only: given now (kept for later), or kept from an earlier
 # run. Without NEON_SOURCE a token kept from the time the code had to be read with one is
@@ -127,7 +143,7 @@ asset() {
 vle() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 # An older release is never installed from here: making an old release the newest cannot bring back
 # its unchecked scripts or fixed bugs. Raised with each stable release (the one before it).
-MIN_RELEASE=0.16.6
+MIN_RELEASE=0.16.7
 # The scripts run as root: unless a branch or tag is given (or the private source is used), they
 # come from the newest release's tag and must match the tree hash its signed scripts.txt names.
 # Every failure stops the install (a download that fails is not "an older release").
@@ -175,12 +191,14 @@ mkdir -p "$PREFIX/src"
 if [ -d "$REPO/.git" ] && [ "$(git -C "$REPO" remote get-url origin 2>/dev/null)" != "https://github.com/$FROM.git" ]; then
     rm -rf "$REPO"
 fi
-if [ -d "$REPO/.git" ]; then
-    git_gh -C "$REPO" fetch -q --depth 1 origin -- "$REF"
-    git_gh -C "$REPO" checkout -q -f FETCH_HEAD
-else
-    git_gh clone -q --depth 1 --branch "$REF" "https://github.com/$FROM.git" "$REPO" \
+if ! { [ -d "$REPO/.git" ] && git_gh -C "$REPO" fetch -q --depth 1 origin -- "$REF" && git_gh -C "$REPO" checkout -q -f FETCH_HEAD; }; then
+    # None yet, or one a power cut left broken (git's lock files, empty objects), which failed every
+    # later install for good (review 2026-12-21): made anew beside it, then put in its place.
+    rm -rf "$REPO.new"
+    git_gh clone -q --depth 1 --branch "$REF" "https://github.com/$FROM.git" "$REPO.new" \
         || die "could not clone $FROM${NEON_SOURCE:+ (the private source: give NEON_TOKEN)}"
+    rm -rf "$REPO"
+    mv "$REPO.new" "$REPO"
 fi
 if [ -n "$CHECK_SCRIPTS" ]; then
     # Nothing but the release's files under hardware/ (a file left there by hand would change the
@@ -221,15 +239,19 @@ case "$REGION" in
 esac
 
 # neond starts with the panel open (no password) until the setup page has saved settings.
-if [ ! -f "$PREFIX/neond.env" ]; then
+# (Written aside, then put in place: a power cut never leaves half of it; one left empty before this is
+# made again. Review 2026-12-21.)
+if [ ! -s "$PREFIX/neond.env" ]; then
     mkdir -p "$PREFIX"
-    cat > "$PREFIX/neond.env" <<EOF
+    (umask 077 && cat > "$PREFIX/neond.env.new") <<EOF
 # neond options. Settings made in the web panel are in $PREFIX/neond.toml;
 # options in NEOND_ARGS override them (and are locked in the panel). NEON_PRESET is only the
 # starting preset: the panel can change it.
 NEON_PRESET=$PRESET
 NEOND_ARGS=--region $NEOND_REGION --web 0.0.0.0:8080
 EOF
+    sync
+    mv -f "$PREFIX/neond.env.new" "$PREFIX/neond.env"
 elif grep -q -- '^NEOND_ARGS=.*--region ' "$PREFIX/neond.env"; then
     # A rerun (perhaps with another region): neond follows it (install.sh updates the preset).
     # Only on the NEOND_ARGS line (the template's comments mention --region too).
@@ -402,9 +424,10 @@ STOPPED=""
 
 # Helium's gateway software with the hotspot's own key (ECC608), once: without it the atom's
 # key is not chip-signed and earns no photons (docs/DIRECTORY.md). Not fatal: the atom works
-# without it, and helium.sh can be run again later. Kept off after `helium.sh --remove`.
+# without it, and helium.sh can be run again later. Kept off after `helium.sh --remove`; done again when
+# it was cut before its end (helium.installing).
 if [ "${NEON_HELIUM:-1}" != 0 ] && grep -q '^NEON_ECC_I2C_BUS=' "$REPO/hardware/devices/$DEVICE.env" \
-    && [ ! -f /etc/systemd/system/helium-gateway.service ]; then
+    && { [ ! -f /etc/systemd/system/helium-gateway.service ] || [ -e "$PREFIX/helium.installing" ]; }; then
     step "Helium gateway (the hotspot's key signs the atom's)"
     sh "$REPO/hardware/scripts/helium.sh" "$DEVICE" "$REGION" \
         || echo "Helium gateway not set up; run later: sudo sh $REPO/hardware/scripts/helium.sh $DEVICE $REGION"
