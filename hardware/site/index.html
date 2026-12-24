@@ -203,7 +203,8 @@
   <section class="card" id="features"><h2>What an atom does</h2>
     <div class="feat">
       <div><h3>Meshtastic super-node</h3><p>The hotspot's 8-channel LoRa concentrator hears the local Meshtastic mesh and relays it, from a roof or a window, within the band's power and airtime limits (EU868, US915).</p></div>
-      <div><h3>Helium and TTN, still</h3><p>It keeps forwarding LoRaWAN sensors with the hotspot's own Helium key, and can pass The Things Network's on too, so the sensors around it stay covered.</p></div>
+      <div><h3>Helium and TTN, still</h3><p>It keeps forwarding LoRaWAN sensors with the hotspot's own Helium key, and can pass The Things Network's on too, so the sensors around it stay covered. Your own LoRaWAN sensors and trackers can join it
+        directly, their readings in the panel.</p></div>
       <div><h3>MeshCore <span class="tag">optional</span></h3><p>With a Heltec V3 board on USB it joins the local MeshCore mesh as well: adverts, the Public channel, contacts and its coverage.</p></div>
       <div><h3>Messages, channels, calls</h3><p>The Plasma links atoms over the internet: end-to-end encrypted direct messages and channels, photos, voice notes, videos, reactions, voice and video calls.</p></div>
       <div><h3>Your mesh in your browser</h3><p>Read and write Meshtastic and MeshCore channels and direct messages from the panel, with delivery marks, a mailbox for nodes that are away, and traceroutes.</p></div>
@@ -297,7 +298,7 @@
           atoms are the first in their area.</p>
         <ul><li>Every new atom needs a certificate for its name, so <b>50 testers start each week</b>: sign up and you get the
           first week with a place, this one if it has room</li>
-          <li>You set the atom up yourself, with <a href="#set-up">the steps below</a>; we write to you when your week starts and when something
+          <li>You set the atom up yourself, with <a href="install.html">our step-by-step guide</a>; we write to you when your week starts and when something
           changes that you need to know</li>
           <li>Tell us what breaks: in the Plasma's #Earth channel or by e-mail to
           <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a></li></ul></div>
@@ -310,6 +311,7 @@
         <label>Your hotspot <select name="hotspot" required>
           <option value="" disabled selected>Choose…</option>
           <option value="rak-v2">RAK Hotspot Miner V2 (Raspberry Pi 4)</option>
+          <option value="nebra-rockpi4">Nebra Indoor (ROCK Pi 4)</option>
         </select><small>The hotspots Neon runs on today. Another one? <a href="#next">Tell us which</a>.</small></label>
         <label><span>Anything we should know <small>(optional)</small></span><textarea name="note" maxlength="500"></textarea></label>
         <label class="trap" aria-hidden="true">Leave empty <input type="text" name="hp_url" tabindex="-1" autocomplete="off"></label>
@@ -343,17 +345,16 @@
     <ol class="steps">
       <li><h3>Your week and invite code</h3><p>From <a href="#join">your sign-up</a>: we write to you when your week starts.
         Keep the invite code, neon.directory asks for it.</p></li>
-      <li><h3>The SD card</h3><p>Flash the <a href="https://github.com/element10-network/NEON-releases/releases/tag/sd-image">Neon SD image</a>
-        with Raspberry Pi Imager and put the card in your hotspot. The atom names itself and installs the newest release on its first start.</p></li>
-      <li><h3>Antenna, cable, power</h3><p>Antenna first. Then a network cable to your router and power. Give it up to 30
-        minutes the first time.</p></li>
+      <li><h3>The SD card</h3><p>Write the Neon card for <a href="install.html#rak">your RAK</a> or
+        <a href="install.html#nebra">your Nebra</a> on your computer and put it in the hotspot. No commands to type.</p></li>
+      <li><h3>Antenna, cable, power</h3><p>Antenna first. Then a network cable to your router and power. Neon installs itself
+        in up to 30 minutes.</p></li>
       <li><h3>Find it, set it up</h3><p>On a phone or computer on the same network, open
         <a href="https://neon.directory">neon.directory</a> and enter your invite code.
-        A few minutes later it opens the atom at its own name: your name, a password, your wallet and where it stands.</p></li>
+        A few minutes later it opens the atom: your name, a password, your wallet and where it stands.</p></li>
     </ol>
-    <div class="note"><b>No cable at all?</b> A few minutes after power-on the atom opens its own Wi-Fi,
-      <b>Neon Setup …</b>: join it with your phone and choose your Wi-Fi on the page that opens. After up to 30 minutes, open
-      neon.directory on your own network and enter the invite code there.</div>
+    <div class="note"><b>Every step with pictures:</b> <a href="install.html">Set up your atom</a>, for the RAK Hotspot Miner V2 and the
+      Nebra Indoor with a ROCK Pi 4.</div>
   </section>
 
   <section class="card" id="next"><h2>Which hotspot next</h2>
@@ -367,7 +368,7 @@
           <option value="" disabled selected>Choose…</option>
           <option value="bobcat-300">Bobcat Miner 300</option>
           <option value="sensecap-m1">SenseCAP M1</option>
-          <option value="nebra-indoor">Nebra Indoor</option>
+          <option value="nebra-indoor">Nebra Indoor (other board)</option>
           <option value="nebra-outdoor">Nebra Outdoor</option>
           <option value="linxdot">Linxdot</option>
           <option value="heltec">Heltec Indoor Hotspot</option>

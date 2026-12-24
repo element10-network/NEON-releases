@@ -98,6 +98,17 @@ install -m 644 "$REPO/.assets/neon_logo.svg" "$ROOT/opt/neon/image/neon_logo.svg
 install -m 755 "$HERE/neon-firstboot.sh" "$ROOT/usr/local/sbin/neon-firstboot"
 install -m 644 "$HERE/neon-firstboot.service" "$ROOT/etc/systemd/system/neon-firstboot.service"
 chroot "$ROOT" systemctl enable neon-firstboot.service
+# Raspberry Pi OS asks for a user on the screen at its first start (userconfig.service, tty8), and waits for
+# ever on an atom with no screen: a card written with Etcher, or without Imager's customisation. Its keyboard
+# question holds debconf's lock meanwhile, so the installer's packages could fail (2026-12-24). It runs only
+# when the card holds a user to make (userconf.txt); Imager's own customisation goes through cloud-init.
+[ -f "$ROOT/usr/lib/systemd/system/userconfig.service" ] || echo "    no userconfig.service in this Raspberry Pi OS: check its first start by hand"
+install -d "$ROOT/etc/systemd/system/userconfig.service.d"
+cat > "$ROOT/etc/systemd/system/userconfig.service.d/neon.conf" <<'EOF'
+[Unit]
+ConditionPathExists=|/boot/firmware/userconf.txt
+ConditionPathExists=|/boot/firmware/userconf
+EOF
 install -m 644 "$HERE/neon.txt" "$ROOT/boot/firmware/neon.txt"
 echo "$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)" > "$ROOT/opt/neon/image/commit"
 echo "$URL $WANT" > "$ROOT/opt/neon/image/base"

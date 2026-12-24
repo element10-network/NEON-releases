@@ -8,6 +8,9 @@ on the main Solana network yet.
 
 ## 1. Plug it in
 
+Starting from an old hotspot? How to write the card for a RAK or a Nebra, step by step:
+**[element10.network/install.html](https://element10.network/install.html)**.
+
 1. Connect the antenna before the power (a radio without its antenna can be damaged).
 2. Connect a network cable to your router, then the power.
 3. Wait up to 30 minutes the first time.
