@@ -97,7 +97,7 @@ IMG=$BOOT/neon-emmc.img.xz
 SIZE=$(xz --robot --list "$IMG" | awk '$1=="totals"{print $5}')
 [ -n "$SIZE" ] && [ "$SIZE" -gt 0 ] || fail "cannot read neon-emmc.img.xz"
 [ "$SIZE" -lt "$(blockdev --getsize64 "$EMMC")" ] || fail "the image is larger than the eMMC"
-grep -qs " $EMMC" /proc/mounts && fail "the eMMC is mounted"
+grep -qs "^$EMMC" /proc/mounts && fail "the eMMC is mounted"
 
 # 1. Backup
 if [ -e "$BOOT/backup-emmc" ]; then

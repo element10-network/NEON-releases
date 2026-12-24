@@ -30,6 +30,7 @@
 #                                     from the wallet's later earnings): only these, as the
 #                                     electrode's epoch.conf names them
 #   HELIUM_RPC=https://api.mainnet-beta.solana.com   where each newly onboarded hotspot is looked up
+#   MAKERS=https://onboarding.dewi.org/api/v2/hotspots/   and, not onboarded, its maker's record
 #   LOCAL_EPOCHS=/var/lib/neon/reports/epochs   an electrode on this machine too: it gets each
 #                                              posted epoch, so its own claim answers stay current
 #                                              (default: this directory, when it exists; this
@@ -54,6 +55,7 @@ CORE_HUBS=${CORE_HUBS:-}
 EXCUSE=${EXCUSE:-}
 CLAWBACK=${CLAWBACK:-}
 HELIUM_RPC=${HELIUM_RPC:-https://api.mainnet-beta.solana.com}
+MAKERS=${MAKERS:-https://onboarding.dewi.org/api/v2/hotspots/}
 : "${NEON_ORACLE:?NEON_ORACLE missing in $CONF: each epoch is computed again here before it is posted}"
 : "${TREASURY:?TREASURY missing in $CONF (the treasury wallet, as in the electrode's epoch.conf)}"
 URL=${URL:-devnet}
@@ -70,6 +72,24 @@ mkdir -p "${LOCK%/*}"
 [ ! -L "$LOCK" ] || { echo "$LOCK is a link: nothing done" >&2; exit 1; }
 exec 9>>"$LOCK"
 flock -w 600 9 || { echo "already running"; exit 75; }
+
+# Whether a maker registered the hotspot $1 (its Helium address) with Helium's onboarding server:
+# "maker <name>", "none" (the server's own "not found"), or "error" (anything else: no answer, a proxy's).
+maker_of() {
+    said=error
+    for try in 1 2 3; do
+        resp=$(curl -sS -m 30 -w '\n%{http_code}' "$MAKERS$1") || resp=""
+        said=$(printf '%s\n' "$resp" | sed '$d' | jq -r --arg h "$1" --arg code "$(printf '%s\n' "$resp" | tail -n 1)" '
+            if $code == "200" and .success == true and (.data | type) == "object" then
+                if .data.onboardingKey == $h and (.data.maker.name | type) == "string"
+                then "maker " + (.data.maker.name | gsub("[^ -~]"; "?")) else "none" end
+            elif $code == "404" and .success == false then "none" else "error" end' 2>/dev/null) || said=error
+        [ -n "$said" ] || said=error
+        [ "$said" = error ] || break
+        sleep $((try * 5))
+    done
+    printf '%s\n' "$said"
+}
 
 remote() {
     ssh -i "$SSH_KEY" -p "$PORT" -o BatchMode=yes -o ConnectTimeout=30 \
@@ -272,7 +292,7 @@ for n in $waiting; do
         # Each hotspot the electrode added since the previous epoch, looked up on Helium (its
         # onboarding account on Solana mainnet) from here too (owner 2026-11-12): the electrode's
         # word alone does not let a chip earn. No answer: not posted (try again later).
-        added=0
+        added=0 makers=0
         # Base58 addresses only (anything else stops the post); the new ones, or all of them when the
         # previous epoch is the electrode's word. With globbing off: they come from the electrode.
         set -f
@@ -294,12 +314,19 @@ for n in $waiting; do
             case "$owner" in
                 "${acct#* }") added=$((added + 1)) ;;
                 error) echo "epoch $n: Helium's onboarding of $h could not be looked up ($HELIUM_RPC): not posted (try again later)" >&2; exit 1 ;;
-                *) echo "epoch $n: the electrode lists $h as onboarded, but Helium does not: not posted" >&2; exit 1 ;;
+                # Never onboarded on Helium: genuine all the same when its maker registered the chip
+                # (owner 2026-10-15 and 2026-12-22), as the electrodes take it (neond's hardware.rs,
+                # genuine(): the same answer read the same way).
+                *) case "$(maker_of "$h")" in
+                    maker\ *) makers=$((makers + 1)) ;;
+                    none) echo "epoch $n: the electrode lists $h as genuine, but it is not onboarded on Helium and no maker registered it: not posted" >&2; exit 1 ;;
+                    *) echo "epoch $n: $h is not onboarded on Helium, and its maker's record could not be looked up ($MAKERS): not posted (try again later)" >&2; exit 1 ;;
+                esac ;;
             esac
             sleep 1
         done
         set +f
-        echo "epoch $n: $added hotspot(s) looked up on Helium from here, each onboarded"
+        echo "epoch $n: $((added + makers)) hotspot(s) looked up from here: $added onboarded on Helium, $makers registered by their maker"
     fi
     set -f
     for x in $(jq -r '.excused // [] | .[]' "$theirs_file"); do

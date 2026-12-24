@@ -457,6 +457,7 @@ monitor_py() {
 # only scroll the two lists.
 import ctypes
 import curses
+import datetime
 import functools
 import json
 import locale
@@ -1179,8 +1180,18 @@ class Screen:
         e = ex.get("epochs")
         if isinstance(e, list) and e and isinstance(e[0], dict):
             e = e[0]
-            total = num(e.get("total")) / 1e6
-            out += field("Last epoch", f"{n(e.get('epoch'))} ({n(e.get('start'))} to {n(e.get('end'))}): {total:,.2f} NEON to {n(e.get('wallets'))} wallet(s)")
+            # `end` is the day after the last one; `total` is every epoch's so far (an electrode
+            # before 0.16.9 sends only that one).
+            end = n(e.get("end"))
+            try:
+                end = (datetime.date.fromisoformat(end) - datetime.timedelta(days=1)).isoformat()
+            except (ValueError, OverflowError):
+                pass
+            if e.get("paid_total") is None:
+                what = f"{num(e.get('total')) / 1e6:,.2f} NEON in all so far"
+            else:
+                what = f"{num(e.get('paid_total')) / 1e6:,.2f} NEON to {n(e.get('wallets'))} wallet(s)"
+            out += field("Last epoch", f"{n(e.get('epoch'))} ({n(e.get('start'))} to {end}): {what}")
         return out
 
     def atom_lines(self, ex, w):
@@ -1501,7 +1512,8 @@ monitor_top() {
                 "Connected    \($c.atoms|n) atoms, \($c.behind_router|n) behind a router, \($c.ipv6|n) over IPv6; versions " +
                 ([($c.versions | objects // {}) | to_entries[] | "\(.key|n) x\(.value|n)"] | join(", ")) else empty end),
             (if (.epochs | type) == "array" and (.epochs | length) > 0 and (.epochs[0] | type) == "object" then .epochs[0] as $e |
-                "Last epoch   \($e.epoch|n) (\($e.start|n) to \($e.end|n)): \($e.total|neon) NEON to \($e.wallets|n) wallet(s)" else empty end)
+                "Last epoch   \($e.epoch|n) (\($e.start|n) to \($e.end | . as $d | try (strptime("%Y-%m-%d") | mktime - 86400 | strftime("%Y-%m-%d")) catch ($d|n))): " +
+                (if $e.paid_total == null then "\($e.total|neon) NEON in all so far" else "\($e.paid_total|neon) NEON to \($e.wallets|n) wallet(s)" end) else empty end)
         ' "$TMP/explore.json" 2>/dev/null
         rule
         title "ATOMS"
