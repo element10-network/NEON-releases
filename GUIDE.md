@@ -15,8 +15,8 @@ Starting from an old hotspot? How to write the card for a RAK or a Nebra, step b
 2. Connect a network cable to your router, then the power.
 3. Wait up to 30 minutes the first time.
 
-No cable? A few minutes after you switch it on (up to about 5 the first time **(verify)**), the atom opens its
-own Wi-Fi called **Neon Setup …**. Join it with your phone: a page opens by itself (if not, open
+No cable? (A RAK only: a Nebra needs the cable for its first start.) A few minutes after you switch it on (up
+to about 5 the first time **(verify)**), the atom opens its own Wi-Fi called **Neon Setup …**. Join it with your phone: a page opens by itself (if not, open
 **http://10.42.0.1** in the browser; if the phone says the network has no internet, choose to stay connected).
 Choose your home Wi-Fi, type its password and press **Join**. The Neon Setup network goes away: put your phone
 back on your home Wi-Fi, wait up to 30 minutes while the atom installs, then go on with step 2. If it cannot
@@ -31,8 +31,9 @@ your network, **Connect**.
 **Do it straight away.** Once the install is done, the atom waits in setup mode, open to anyone on your
 network (or on its open setup Wi-Fi) until its setup page is saved. Whoever saves it first sets the atom up as
 theirs. If the page does not let you set it up (it asks to log in, or says it is already set up, and you did
-not do it), someone else got there first: write the SD card again (for a Nebra, its flasher card) and start
-over.
+not do it), someone else got there first: write the SD card again and start over
+(a Nebra: put its flasher card in a computer, delete `neon-flash-done.txt` on **FLASH-BOOT** and run the card
+again; do not write that card anew: the copy of your old system is on it).
 
 1. On a computer or phone on the same network, open **neon.directory**: it lists the atoms on your
    network. For a new atom it asks for your **invite code** (XXXX-XXXX, from your sign-up at element10.network):
@@ -78,6 +79,9 @@ A printable sheet to keep with the atom (setup in short and a test checklist): [
   their key, and # Earth can be read by every atom. Meshtastic direct messages pass through unread.
 - **Help neighbours** (on by default, **Settings → Meshtastic → Node**): tells other operators how well your atom hears
   theirs. Turn it off to keep that to yourself.
+
+- **Maps:** their pictures come from OpenStreetMap, straight to your browser, so OpenStreetMap sees which area you
+  look at. That goes for the small map of a tracker of yours too; its readings stay on your atom.
 
 Your panel password and wallet keys never leave your devices. Questions or a request to delete what the
 network holds about you: write to **neon-testers@enzyme42.com**.

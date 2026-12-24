@@ -164,13 +164,20 @@ if [ -n "$SSH_USER" ]; then
         exit 1 ;;
     esac
     # (A run after an earlier one that applied the hash and took it out of neon.txt: the user
-    # already exists, with its password.)
-    if [ -z "$SSH_HASH" ] && [ -z "$SSH_KEY" ] && ! id "$SSH_USER" >/dev/null 2>&1; then
+    # already exists, with its password. The image's own "pi" exists too, with none.)
+    can_login() {
+        case "$(getent shadow "$1" 2>/dev/null | cut -d: -f2)" in '$'*) return 0 ;; esac
+        [ -s "$(getent passwd "$1" | cut -d: -f6)/.ssh/authorized_keys" ]
+    }
+    if [ -z "$SSH_HASH" ] && [ -z "$SSH_KEY" ] && ! can_login "$SSH_USER"; then
         status "neon.txt: NEON_SSH_USER needs NEON_SSH_HASH or NEON_SSH_KEY (else nobody could log in): $FIX"
         exit 1
     fi
     # ("Neon login" marks it as made by neon: a reset from the panel removes it with its home.)
     id "$SSH_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo -c "Neon login" "$SSH_USER"
+    # Raspberry Pi OS's "pi" waits for its first-boot dialog with no shell to log in to **(verify)**.
+    case "$(getent passwd "$SSH_USER" | cut -d: -f7)" in */nologin|*/false) usermod -s /bin/bash "$SSH_USER" ;; esac
+    ! [ -x /usr/bin/cancel-rename ] || /usr/bin/cancel-rename "$SSH_USER" >/dev/null 2>&1 || true
     usermod -aG sudo "$SSH_USER"
     [ -z "$SSH_HASH" ] || usermod -p "$SSH_HASH" "$SSH_USER"
     sync
@@ -204,9 +211,9 @@ if [ -n "$SSH_USER" ]; then
 fi
 # The setup password (owner 2026-11-08): the setup Wi-Fi's password, and the setup code the
 # panel's setup page asks for. Optional (owner 2026-12-21: someone else on the network taking the
-# panel first is too rare to make every owner read a code off the card; the RAK's card is inside the
-# box): empty means an open setup Wi-Fi and no code, as before 2026-11-10 (a key backup is then
-# restored only after the setup). A first boot run again (an install that failed, a power cut) finds
+# panel first is too rare to make every owner read a code off the card): empty
+# means an open setup Wi-Fi and no code, as before 2026-11-10 (a key backup is then restored only
+# after the setup). A first boot run again (an install that failed, a power cut) finds
 # neon.txt's field emptied below and takes the kept one.
 SETUP_PW=$(raw NEON_SETUP_PASSWORD | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 if [ -z "$SETUP_PW" ] && [ -s /opt/neon/setup-code ]; then
@@ -235,6 +242,9 @@ if [ -n "$SETUP_PW" ]; then
     # elsewhere; neon-status.txt shows the code for the setup page).
     sed -i 's/^\([[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=\).*/\1/' "$CONF"
 fi
+# SSH chosen in Raspberry Pi Imager: its own setup turns it on only after the install (cloud-init's last
+# stage waits for this one), so the install could not be followed over it **(verify)**.
+if grep -q 'systemctl, enable, --now, ssh' "$BOOT/user-data" 2>/dev/null; then systemctl enable --now ssh 2>/dev/null || true; fi
 status "waiting for the network"
 # No network after 2 minutes: the atom opens its setup Wi-Fi, "Neon Setup XXXX" (the same as the
 # installed atom's, neon-hotspot.sh), and a phone that joins it is shown neon-firstwifi.py's page:

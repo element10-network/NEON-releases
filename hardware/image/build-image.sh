@@ -108,6 +108,8 @@ cat > "$ROOT/etc/systemd/system/userconfig.service.d/neon.conf" <<'EOF'
 [Unit]
 ConditionPathExists=|/boot/firmware/userconf.txt
 ConditionPathExists=|/boot/firmware/userconf
+[Service]
+Environment=DEBIAN_FRONTEND=noninteractive
 EOF
 install -m 644 "$HERE/neon.txt" "$ROOT/boot/firmware/neon.txt"
 echo "$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)" > "$ROOT/opt/neon/image/commit"
