@@ -271,10 +271,14 @@ else
         h=$(jq -S -c . "$old" | sha256sum | cut -c1-64)
         mkdir -p "$EPOCHS/pending/replaced"
         cp "$old" "$EPOCHS/pending/replaced/epoch-$N-$h.json"
-        install -m 644 "$OUT" "$old.new" && mv -f "$old.new" "$old"
+        # (Two lines: set -e does not see the first of an "&&" fail, a full disk was reported as done.)
+        install -m 644 "$OUT" "$old.new"
+        mv -f "$old.new" "$old"
         echo "epoch $N computed again with another result (a registry change, a clawback, an excuse or a late log): $old replaced"
     else
-        install -m 644 "$OUT" "$old.new" && mv -f "$old.new" "$old"
+        # (Two lines: set -e does not see the first of an "&&" fail, a full disk was reported as done.)
+        install -m 644 "$OUT" "$old.new"
+        mv -f "$old.new" "$old"
         echo "epoch $N computed: post its root with the multisig, then move $old to $EPOCHS/"
     fi
 fi

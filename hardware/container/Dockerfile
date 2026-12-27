@@ -1,6 +1,6 @@
 # neond in a container, for hotspots and servers that are not set up from the SD image or setup.sh:
 # units that run containers only, or whose own packet forwarder stays (it sends to neond over the
-# Semtech UDP protocol, port 1700), and electrodes on ordinary servers. docs/INSTALL.md "Container".
+# Semtech UDP protocol, port 1700), and electrodes on ordinary servers.
 #
 # Build from the repository's root (the context needs only the release keys, the fetch script and setup.sh):
 #   docker build -f hardware/container/Dockerfile -t neond .

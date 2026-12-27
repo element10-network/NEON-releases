@@ -77,8 +77,11 @@ rename() {
     # Imager's own user-data on the card wins over that file: its name and hosts handling go too.
     if [ -f "$BOOT/user-data" ]; then
         sed -i -e "s/^hostname:.*/hostname: $1/" -e 's/^manage_etc_hosts:.*/manage_etc_hosts: false/' "$BOOT/user-data" 2>/dev/null || true
-        # cloud-init reads the card's user-data again only without its own copy (verify).
-        rm -f /var/lib/cloud/instance/obj.pkl
+        # cloud-init reads the card's user-data again only without its own copy. That goes once cloud-init's
+        # last stage has run: without the copy that stage does nothing in this start, and what Imager wrote
+        # for it (SSH on) would run at the next one, perhaps after SSH was turned off in the panel **(verify)**.
+        systemd-run --quiet --no-block -p After=cloud-final.service rm -f /var/lib/cloud/instance/obj.pkl 2>/dev/null \
+            || rm -f /var/lib/cloud/instance/obj.pkl
     fi
 }
 NEW=$(sh /opt/neon/image/atom-name.sh 2>/dev/null) || NEW=
@@ -126,7 +129,10 @@ if [ -n "$WIFI_SSID" ] && command -v nmcli >/dev/null; then
         nmcli device wifi rescan >/dev/null 2>&1
         sleep 5
         if [ -n "$WIFI_PASSWORD" ]; then
-            nmcli device wifi connect "$WIFI_SSID" password "$WIFI_PASSWORD" && { joined=yes; break; }
+            # Without the profile an earlier try left (a wrong password): nmcli would only change its
+            # password, which NetworkManager 1.50 to 1.54 refuse.
+            nmcli connection delete id "$WIFI_SSID" >/dev/null 2>&1
+            nmcli device wifi connect "$WIFI_SSID" password "$WIFI_PASSWORD" name "$WIFI_SSID" && { joined=yes; break; }
         else
             nmcli device wifi connect "$WIFI_SSID" && { joined=yes; break; }
         fi
@@ -242,9 +248,17 @@ if [ -n "$SETUP_PW" ]; then
     # elsewhere; neon-status.txt shows the code for the setup page).
     sed -i 's/^\([[:space:]]*NEON_SETUP_PASSWORD[[:space:]]*=\).*/\1/' "$CONF"
 fi
+# What Raspberry Pi OS's first-boot dialog (switched off in our image) undoes at its end: a warning at every SSH
+# login that no user is set up, and no login prompt on the first console **(verify)**.
+if [ -e /etc/ssh/sshd_config.d/rename_user.conf ]; then
+    rm -f /etc/ssh/sshd_config.d/rename_user.conf
+    systemctl try-reload-or-restart ssh 2>/dev/null || true
+fi
+systemctl enable getty@tty1 2>/dev/null && systemctl start --no-block getty@tty1 2>/dev/null || true
 # SSH chosen in Raspberry Pi Imager: its own setup turns it on only after the install (cloud-init's last
-# stage waits for this one), so the install could not be followed over it **(verify)**.
-if grep -q 'systemctl, enable, --now, ssh' "$BOOT/user-data" 2>/dev/null; then systemctl enable --now ssh 2>/dev/null || true; fi
+# stage waits for this one), so the install could not be followed over it; and Imager 2.0.0 to 2.0.8 write
+# only "enable_ssh: true", which cloud-init does not know **(verify)**.
+if grep -Eq '^enable_ssh: *true|systemctl, enable, --now, ssh' "$BOOT/user-data" 2>/dev/null; then systemctl enable --now ssh 2>/dev/null || true; fi
 status "waiting for the network"
 # No network after 2 minutes: the atom opens its setup Wi-Fi, "Neon Setup XXXX" (the same as the
 # installed atom's, neon-hotspot.sh), and a phone that joins it is shown neon-firstwifi.py's page:
@@ -301,6 +315,8 @@ until getent hosts api.github.com >/dev/null 2>&1; do
     elif [ -f "$RUN/joined" ]; then
         # Just joined from the page: 3 minutes for the internet before the hotspot opens again.
         rm -f "$RUN/joined"
+        # That one counts now, not neon.txt's (tried again after a restart, it would take its place).
+        sed -i 's/^\([[:space:]]*NEON_WIFI_\(SSID\|PASSWORD\)[[:space:]]*=\).*/\1/' "$CONF" || true
         offline_since=$((now + 60))
         joined_wait=1
         status "joined the Wi-Fi chosen on the setup page; waiting for the internet"
@@ -345,13 +361,16 @@ status "installing (the packet forwarder is built here: up to 30 minutes)"
 tries=0
 # (setup.sh first repairs what a power cut in an earlier try left of the packages and the scripts.)
 until NEON_FIRSTBOOT=1 sh /opt/neon/image/setup.sh; do
+    # As long as it takes (review 2026-12-27: it gave up after three quick tries, and an atom whose internet
+    # was away for a few minutes stayed dead until someone unplugged it): a minute apart twice, then 5, 10,
+    # 20 and every 30 minutes, each time once the internet is there.
     tries=$((tries + 1))
-    if [ "$tries" -ge 3 ]; then
-        status "FAILED; tries again at the next boot"
-        exit 1
-    fi
-    echo "setup failed; trying again in 60 s"
-    sleep 60
+    case $tries in 1 | 2) pause=1 ;; 3) pause=5 ;; 4) pause=10 ;; 5) pause=20 ;; *) pause=30 ;; esac
+    why=$(grep '^ERROR: ' "$LOG" | tail -n 1)
+    status "the install did not finish${why:+ (${why#ERROR: })}; trying again in $pause min"
+    sleep $((pause * 60))
+    until getent hosts api.github.com >/dev/null 2>&1; do sleep 10; done
+    status "installing again (try $((tries + 1)))"
 done
 
 # (What was installed is on the disk before the mark that says so: review 2026-12-21.)

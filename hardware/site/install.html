@@ -86,9 +86,10 @@
   .flow span { padding: var(--s); border: 1px solid var(--line); border-radius: var(--r); background: var(--chip); font-size: 13px; color: var(--heading); }
   .flow b { display: block; color: var(--text); }
   /* DRAFT: a place for a hotspot's drawing. None may be left when the page goes live. */
-  .todo { margin: 0; padding: 40px var(--m); border: 2px dashed var(--accent); border-radius: var(--r); text-align: center; color: var(--heading); font-size: 14px; }
+  .todo { display: none;   /* (until the drawings are here) */ margin: 0; padding: 40px var(--m); border: 2px dashed var(--accent); border-radius: var(--r); text-align: center; color: var(--heading); font-size: 14px; }
   @media (max-width: 640px) {
     :root { --page: 8px; }
+    .draw { margin-left: -44px; width: calc(100% + 44px); }
     header.card { position: static; }
     header nav { margin-left: 0; flex-basis: 100%; }
     .intro { padding: 28px var(--m); }
@@ -120,8 +121,8 @@
 
   <section class="card" id="need"><h2>Before you start</h2>
     <ul class="rows">
-      <li><h3>Your invite code</h3><p>It looks like XXXX-XXXX and was on the page after <a href="./#join">your sign-up</a>. It works from the
-        Monday your week starts.</p></li>
+      <li><h3>Your invite code</h3><p>It looks like XXXX-XXXX and was on the page after <a href="./#join">your sign-up</a>. Lost it? Sign up
+        again for a new one.</p></li>
       <li><h3>A microSD card and a computer</h3><p>A card of 16 GB or more, a way to put it in your computer, and the free program
         <a href="https://etcher.balena.io">balenaEtcher</a>. Writing the card erases what is on it.</p></li>
       <li><h3>A network cable to your router</h3><p>The Nebra needs it. The RAK can also use Wi-Fi from the start.</p></li>
@@ -129,9 +130,10 @@
         You can add it later.</p></li>
     </ul>
     <div class="note"><b>The antenna goes on before the hotspot runs as an atom.</b> A radio that sends without its antenna can be damaged.</div>
-    <div class="note"><b>Outside Europe?</b> The cards are ready for Europe (EU868). For the United States, open the written card on your
+    <div class="note" id="region"><b>Outside Europe?</b> The cards are ready for Europe (EU868). For the United States, open the written card on your
       computer, open the file <code>neon.txt</code>, change the line <code>NEON_REGION=</code> to <code>NEON_REGION=US915</code> and save it,
-      before the card goes in the hotspot. Other regions do not work yet.</div>
+      before the card goes in the hotspot. Other regions do not work yet.
+      If Windows offers to format the card, choose <b>Cancel</b>: it cannot read all of it, and that is fine.</div>
   </section>
 
   <section class="card" id="rak"><h2>RAK Hotspot Miner V2</h2>
@@ -142,11 +144,12 @@
     </div>
     <ol class="list">
       <li><h3>Write the card</h3><p>Download <a href="https://github.com/element10-network/NEON-releases/releases/download/sd-image/neon-atom-rpi.img.xz">neon-atom-rpi.img.xz</a>
-        (about 650 MB; no need to unpack it). In balenaEtcher choose the file, choose the card, and press <b>Flash</b>.</p></li>
+        (about 650 MB; no need to unpack it). In balenaEtcher choose the file, choose the card, and press <b>Flash</b>.
+        In the United States: now <a href="#region">change its region</a> first.</p></li>
       <li><h3>Swap the card</h3><p>Unplug the hotspot. Take out the card that is in it and put the Neon card in. <b>Keep the old card:</b> with it
         back in, the hotspot is what it was before.</p></li>
       <li><h3>Antenna, cable, power</h3><p>Screw on the antenna, connect the network cable to your router, then the power.</p>
-        <svg class="draw" viewBox="0 0 330 150" role="img" aria-label="The atom with its antenna on top, a network cable to the router and a cable to the power socket">
+        <svg class="draw" viewBox="0 0 330 150" role="img" aria-label="The atom: 1, its antenna on top; 2, a network cable to the router; 3, the cable to the power socket">
           <g class="l"><rect x="118" y="66" width="94" height="58" rx="6"/><path d="M190 66V16M182 16h16M118 95H72M212 95h46"/>
             <rect x="2" y="74" width="70" height="42" rx="6"/><path d="M16 74V52M58 74V52"/><rect x="258" y="74" width="70" height="42" rx="6"/></g>
           <g class="a"><circle cx="190" cy="40" r="10"/><circle cx="95" cy="95" r="10"/><circle cx="235" cy="95" r="10"/></g>
@@ -172,7 +175,8 @@
     </div>
     <ol class="list">
       <li><h3>Write the card</h3><p>Download <a href="https://github.com/element10-network/NEON-releases/releases/download/sd-image/neon-atom-nebra.img.xz">neon-atom-nebra.img.xz</a>
-        (about 730 MB; no need to unpack it). In balenaEtcher choose the file, choose the card, and press <b>Flash</b>.</p></li>
+        (about 730 MB; no need to unpack it). In balenaEtcher choose the file, choose the card, and press <b>Flash</b>.
+        In the United States: now <a href="#region">change its region</a> first.</p></li>
       <li><h3>Card in, power on, nothing else</h3><p>Unplug the Nebra, open the case and put the card in the slot. Leave the network cable out.
         Now connect the power.</p>
         <div class="flow"><span><b>Card in</b>power on</span><span><b>Wait 15 minutes</b>it turns itself off</span><span><b>Card out</b>close the lid</span><span><b>Cable in</b>power on</span></div></li>
@@ -185,7 +189,9 @@
       <li><h3>Wait up to 30 minutes</h3><p>The atom installs the newest version by itself. Leave the power on, then go on below.</p></li>
     </ol>
     <div class="note"><b>Still on after 30 minutes with the card in?</b> Something stopped it. Unplug it, put the card in your computer, open the drive
-      <b>FLASH-BOOT</b> and send us the file <code>neon-flash.log</code>.</div>
+      <b>FLASH-BOOT</b> (if Windows offers to format a disk, choose <b>Cancel</b>: the copy of your old system is on the card) and send the file
+      <code>neon-flash.log</code> to <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a>. No such file? The Nebra did not start from the
+      card: write the card again and try once more, or write to us.</div>
   </section>
 
   <section class="card" id="find"><h2>Find it and set it up</h2>
@@ -193,10 +199,12 @@
     <ol class="list">
       <li><h3>Open neon.directory</h3><p>On a phone or computer in the same network, open <a href="https://neon.directory">neon.directory</a>. It shows the
         new atom, with a name such as <i>sunny-curly-cougar</i>.</p></li>
-      <li><h3>Enter your invite code</h3><p>Type it next to the atom and press <b>Use the code</b>. After a few minutes the page shows <b>Open</b>.</p></li>
+      <li><h3>Enter your invite code</h3><p>Type it next to the atom and press <b>Use the code</b>. A minute or two later the page opens the atom by
+        itself; leave it open meanwhile.</p></li>
       <li><h3>Fill in the setup page</h3><p>Your name, a password for the panel, and where the atom stands. The <b>Meshtastic preset</b> must be the one people
         near you use: ask your local Meshtastic group, because with the wrong one the atom hears nothing. All of it can be changed later.</p></li>
-      <li><h3>Connect your wallet</h3><p>Press <b>Connect wallet</b> and sign the message. It is free and sends nothing to the blockchain. You can also do it later
+      <li><h3>Connect your wallet</h3><p>Press <b>Connect wallet</b> and sign the message. It is free and sends nothing to the blockchain. On a phone with
+        no wallet in its browser, leave it out and do it on a computer later,
         under <b>Settings → Plasma → Payout</b>.</p></li>
       <li><h3>Save and start</h3><p>The atom restarts and asks for your password. That's it: it now works by itself and updates itself at night. Say hello in
         the <b># Earth</b> channel on the Plasma page.</p></li>
@@ -206,11 +214,17 @@
   <section class="card" id="help"><h2>If something is wrong</h2>
     <ul class="rows">
       <li><h3>neon.directory does not show the atom</h3><p>Wait the full 30 minutes, and check that your phone is on the same network as the atom, not on mobile
-        data or a guest Wi-Fi.</p></li>
+        data or a guest Wi-Fi. A VPN or iCloud Private Relay on the phone hides which network it is on: turn it off for this page (iPhone:
+        Settings, Wi-Fi, the i of your network, Limit IP Address Tracking). Still nothing after an hour? Unplug the atom, plug it in again and wait 30 minutes more: it goes on with what is missing.
+        If that does not help, write to us; for a RAK, with the file <code>neon-status.txt</code> from its card.</p></li>
       <li><h3>It asks to log in, and you never set it up</h3><p>Someone else on your network was first. Start again. RAK: write the card again. Nebra: put the
-        card in your computer, delete <code>neon-flash-done.txt</code> on <b>FLASH-BOOT</b>, then begin at step 2.</p></li>
-      <li><h3>The code is not accepted</h3><p>It works from the Monday of your week. Until then the atom runs anyway: open it at
-        <code>http://</code><i>its name</i><code>.local</code> and enter the code later.</p></li>
+        card in your computer (never let Windows format it), delete <code>neon-flash-done.txt</code> on <b>FLASH-BOOT</b>, then begin at step 2.</p></li>
+      <li><h3>The code is not accepted</h3><p>Check it letter by letter. One code works for two atoms (a second one after a reset). Lost or used up:
+        <a href="./#join">sign up</a> again for a new one.</p></li>
+      <li><h3>The code is accepted, but the atom does not open</h3><p>The page says what it waits for. In a busy week all 50 new certificates are taken: yours comes
+        by itself on the day shown. The atom runs anyway: open it at <code>http://</code><i>its name</i><code>.local</code>.</p></li>
+      <li><h3>The browser says there is no such site</h3><p>Some routers hide addresses that lead into your home (DNS rebind protection). Go back to
+        neon.directory: under <b>Open</b> stands the atom's other address, <code>http://</code><i>its name</i><code>.local</code>.</p></li>
       <li><h3>The Meshtastic page stays empty</h3><p>Check the preset under <b>Settings → Meshtastic → Radio</b>. An antenna by a window or outside hears far more
         than one inside a room.</p></li>
       <li><h3>Back to Helium</h3><p>RAK: put the old card back. Nebra: the copy on the flasher card can be written back, but that takes some commands: write to

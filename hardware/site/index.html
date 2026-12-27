@@ -74,7 +74,8 @@
   .split.flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .split h3 { font-size: 20px; margin-bottom: var(--s); }
   .split ul { margin: var(--s) 0 0; padding-left: 18px; color: var(--heading); font-size: 14px; }
-  .split li + li { margin-top: 4px; }
+  .split li + li, .privacy li + li { margin-top: 4px; }
+  .privacy { margin: 0; padding: var(--m) var(--m) var(--m) 34px; color: var(--heading); font-size: 14px; }
   .maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .maps figure { margin: 0; padding: var(--m); }
   .maps figure + figure { border-left: 1px solid var(--line); }
@@ -109,7 +110,6 @@
   .join textarea { height: auto; min-height: 76px; line-height: 1.45; resize: none; }
   .join select:invalid { color: var(--muted); } .join option { color: var(--text); }
   .join :is(input, select, textarea):focus { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 0; border-color: var(--accent); }
-  .join .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--m); }
   .join .check { display: flex; gap: var(--s); align-items: flex-start; font-size: 13px; color: var(--heading); }
   .join .check input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 2px 0 0;
          border: 1.5px solid var(--muted); border-radius: 4px; background: var(--bg); cursor: pointer; }
@@ -155,7 +155,6 @@
     .feat > div, .feat > div:nth-child(-n+3), .rows li:nth-child(2), .steps li + li { border-top: 1px solid var(--line); border-left: 0 !important; }
     .feat > div:first-child { border-top: 0; }
     .rows li:nth-child(2n) { border-left: 0; }
-    .join .two { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -209,7 +208,7 @@
       <div><h3>Messages, channels, calls</h3><p>The Plasma links atoms over the internet: end-to-end encrypted direct messages and channels, photos, voice notes, videos, reactions, voice and video calls.</p></div>
       <div><h3>Your mesh in your browser</h3><p>Read and write Meshtastic and MeshCore channels and direct messages from the panel, with delivery marks, a mailbox for nodes that are away, and traceroutes.</p></div>
       <div><h3>Coverage map</h3><p>Every node the atom hears directly, coloured by signal, with its reach; the other atoms of the network, Helium hotspots near you and MeshCore nodes on one map.</p></div>
-      <div><h3>World scanner</h3><p>Public Meshtastic and MeshCore traffic heard by atoms anywhere, live, with a heat map: only what its senders allowed onto the internet.</p></div>
+      <div><h3>World scanner</h3><p>Public Meshtastic and MeshCore traffic heard by atoms anywhere, live, with a heat map. Meshtastic: only from senders who allow it (OK to MQTT). MeshCore: adverts and the Public channel, which anyone with its app can read.</p></div>
       <div><h3>Statistics</h3><p>Live packets with their signal and hops, hour by hour counts, airtime used against the band's limit, photons per day and by source.</p></div>
       <div><h3>Set up from a phone</h3><p>Flash the card, plug it in, and find it at neon.directory. A RAK without a network cable opens its own Wi-Fi to set up from.</p></div>
       <div><h3>Your atoms, at a glance</h3><p>Every atom paid to your wallet on one page: reporting, clock, packet forwarder, who hears it, and a direct message from the network when one goes quiet.</p></div>
@@ -296,27 +295,21 @@
         <p style="color:var(--heading);margin:0">Neon is a <b>test network</b>: it runs every day on real hotspots, things still change, and
           NEON lives on Solana's test network (devnet) for now. Testers set the network up where they live, and their
           atoms are the first in their area.</p>
-        <ul><li>Every new atom needs a certificate for its name, so <b>50 testers start each week</b>: sign up and you get the
-          first week with a place, this one if it has room</li>
-          <li>You set the atom up yourself, with <a href="install.html">our step-by-step guide</a>; we write to you when your week starts and when something
-          changes that you need to know</li>
+        <ul><li>Sign up and you get an <b>invite code</b> on the next page, right away: start whenever you like</li>
+          <li>You set the atom up yourself, with <a href="install.html">our step-by-step guide</a></li>
+          <li>Every new atom needs a certificate for its name, and there are 50 a week. In a busy week yours comes a few days later,
+          by itself, and the atom works meanwhile</li>
           <li>Tell us what breaks: in the Plasma's #Earth channel or by e-mail to
           <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a></li></ul></div>
       <form method="post" action="/api/signup">
-        <label>E-mail <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-        <div class="two">
-          <label><span>Name <small>(optional)</small></span><input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
-          <label>Country <input type="text" name="country" required maxlength="60" autocomplete="country-name"></label>
-        </div>
+        <label>Country <input type="text" name="country" required maxlength="60" autocomplete="country-name"></label>
         <label>Your hotspot <select name="hotspot" required>
           <option value="" disabled selected>Choose…</option>
           <option value="rak-v2">RAK Hotspot Miner V2 (Raspberry Pi 4)</option>
           <option value="nebra-rockpi4">Nebra Indoor (ROCK Pi 4)</option>
-        </select><small>The hotspots Neon runs on today. Another one? <a href="#next">Tell us which</a>.</small></label>
-        <label><span>Anything we should know <small>(optional)</small></span><textarea name="note" maxlength="500"></textarea></label>
+        </select><small>The hotspots Neon runs on today, in Europe (EU868) and the United States (US915). Another one? <a href="#next">Tell us which</a>.</small></label>
+        <label><span>Anything we should know <small>(optional)</small></span><textarea name="note" maxlength="500"></textarea><small>We can't answer here, so leave out your name and address. A question? Write to neon-testers@enzyme42.com.</small></label>
         <label class="trap" aria-hidden="true">Leave empty <input type="text" name="hp_url" tabindex="-1" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" name="consent" value="yes" required><span>Keep my address to write to me about
-          the test. It is used for nothing else; write to neon-testers@enzyme42.com to have it deleted.</span></label>
         <button class="btn" type="submit">Sign up</button>
       </form>
     </div>
@@ -334,24 +327,24 @@
         minutes the first time.</p></li>
       <li><h3>Find it, set it up</h3><p>On a phone or computer on the same network, open
         <a href="https://neon.directory">neon.directory</a> and enter the invite code from <a href="#join">your sign-up</a>.
-        A few minutes later it opens the atom at its own name: your name, a password, your wallet and where it stands.</p></li>
+        A minute or two later it opens the atom at its own name: your name, a password, your wallet and where it stands.</p></li>
     </ol>
     <div class="note"><b>No cable at all?</b> A few minutes after power-on the atom opens its own Wi-Fi,
       <b>Neon Setup …</b>: join it with your phone and choose your Wi-Fi on the page that opens. After up to 30 minutes, open
       neon.directory on your own network and enter the invite code there.</div>
   </section>
   -->
-  <section class="card" id="set-up"><h2>Once your week starts: setting up</h2>
+  <section class="card" id="set-up"><h2>Setting up</h2>
     <ol class="steps">
-      <li><h3>Your week and invite code</h3><p>From <a href="#join">your sign-up</a>: we write to you when your week starts.
-        Keep the invite code, neon.directory asks for it.</p></li>
+      <li><h3>Your invite code</h3><p>The page after <a href="#join">your sign-up</a> shows it.
+        Write it down, neon.directory asks for it.</p></li>
       <li><h3>The SD card</h3><p>Write the Neon card for <a href="install.html#rak">your RAK</a> or
         <a href="install.html#nebra">your Nebra</a> on your computer and put it in the hotspot. No commands to type.</p></li>
       <li><h3>Antenna, cable, power</h3><p>Antenna first. Then a network cable to your router and power. Neon installs itself
         in up to 30 minutes. The Nebra's card comes out again before the cable goes in: follow its steps.</p></li>
       <li><h3>Find it, set it up</h3><p>On a phone or computer on the same network, open
         <a href="https://neon.directory">neon.directory</a> and enter your invite code.
-        A few minutes later it opens the atom: your name, a password, your wallet and where it stands.</p></li>
+        A minute or two later it opens the atom by itself: your name, a password, your wallet and where it stands.</p></li>
     </ol>
     <div class="note"><b>Every step with pictures:</b> <a href="install.html">Set up your atom</a>, for the RAK Hotspot Miner V2 and the
       Nebra Indoor with a ROCK Pi 4.</div>
@@ -361,7 +354,7 @@
     <div class="split join">
       <div><h3>Another hotspot? Tell us which</h3>
         <p style="color:var(--heading);margin:0">Neon runs on the hotspots in the form above. The votes here decide which one comes
-          next; leave your address and we write to you when yours runs Neon.</p>
+          next, and this page says when it is there.</p>
         <figure class="votes"><picture><source media="(max-width: 600px)" srcset="/api/votes.svg?narrow"><img src="/api/votes.svg" width="640" height="200" alt="The votes so far, per hotspot" loading="lazy"></picture></figure></div>
       <form method="post" action="/api/vote">
         <label>Your hotspot <select name="device" required>
@@ -380,10 +373,7 @@
           <option value="other">Another one</option>
         </select></label>
         <label><span>Which one <small>(for "Another one")</small></span><input type="text" name="other" maxlength="60"></label>
-        <label><span>E-mail <small>(optional: to hear when it is supported)</small></span><input type="email" name="email" maxlength="254" autocomplete="email"></label>
         <label class="trap" aria-hidden="true">Leave empty <input type="text" name="hp_url" tabindex="-1" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" name="consent" value="yes"><span>With an address: keep it to write to me when my
-          hotspot runs Neon, and for nothing else.</span></label>
         <button class="btn" type="submit">Vote</button>
       </form>
     </div>
@@ -411,13 +401,23 @@
           <label class="check"><input type="checkbox" name="d_none" value="yes"><span>None yet</span></label>
         </fieldset>
         <label><span>Which one <small>(for "Another one")</small></span><input type="text" name="other" maxlength="60"></label>
-        <label><span>E-mail <small>(optional: to hear when the panel reads yours)</small></span><input type="email" name="email" maxlength="254" autocomplete="email"></label>
         <label class="trap" aria-hidden="true">Leave empty <input type="text" name="hp_url" tabindex="-1" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" name="consent" value="yes"><span>With an address: keep it to write to me when the panel
-          reads my sensors, and for nothing else.</span></label>
         <button class="btn" type="submit">Send</button>
       </form>
     </div>
+  </section>
+
+  <section class="card" id="privacy"><h2>Your privacy</h2>
+    <ul class="privacy">
+      <li><b>We don't ask for your name or e-mail.</b> A sign-up keeps its time, your country, your hotspot, your note if you write
+        one, your invite code, and which atom and hotspot (its Helium address) used it. A vote keeps its time, your choice and the name you type.</li>
+      <li>Your internet address stays in memory for about a day, to stop floods of forms, and is never written to these lists.</li>
+      <li>The lists are on our server in Germany (Hetzner). We don't sell them or give them to anyone.</li>
+      <li>This page has no trackers and no cookies. What an atom shares is in
+        <a href="https://github.com/element10-network/NEON-releases/blob/main/GUIDE.md">the guide</a>.</li>
+      <li>Something of yours deleted, or a question? Write to <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a>;
+        for a sign-up, with its invite code.</li>
+    </ul>
   </section>
 
   <footer>Neon Network · <a href="https://github.com/element10-network/NEON-releases">releases and install scripts</a> · GPL-3.0, like Meshtastic</footer>

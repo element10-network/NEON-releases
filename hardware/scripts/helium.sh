@@ -60,7 +60,7 @@ set_lorawan() {
 
 if [ "$1" = "--remove" ]; then
     systemctl disable --now helium-gateway 2>/dev/null || true
-    rm -f "$UNFINISHED"
+    rm -f "$UNFINISHED" "$PREFIX/helium.todo"
     set_lorawan ""
     systemctl restart neond 2>/dev/null || true
     echo "Helium gateway stopped and disabled; LoRaWAN pass-through off. Files stay in $GW_DIR and $CONF_DIR."
@@ -77,7 +77,7 @@ neond --help 2>/dev/null | grep -q -- '--lorawan' \
 
 DEVICE=$1
 # No region given: the atom's (as setup.sh finds it), else EU868 (review 2026-12-21: run again without
-# one, as docs/INSTALL.md shows, it put a US915 hotspot on EU868).
+# one it put a US915 hotspot on EU868).
 REGION=${2:-}
 if [ -z "$REGION" ]; then
     REGION=$(sed -n 's/^NEOND_ARGS=.*--region \([A-Za-z0-9_]*\).*/\1/p' "$ENV" 2>/dev/null | tail -n 1 || true)
@@ -116,7 +116,7 @@ esac
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 echo "Downloading gateway-rs $VERSION"
-curl -fsSL -o "$TMP/gw.tgz" "$URL/$PKG"
+curl -fsSL --retry 4 --retry-delay 5 --retry-connrefused -o "$TMP/gw.tgz" "$URL/$PKG"
 echo "$SHA  $TMP/gw.tgz" | sha256sum -c - >/dev/null || die "checksum mismatch for $PKG"
 tar -xzf "$TMP/gw.tgz" -C "$TMP"
 mkdir -p "$GW_DIR" "$CONF_DIR"

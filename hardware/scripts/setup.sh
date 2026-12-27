@@ -55,7 +55,7 @@ case "$OLD_REGION" in
 esac
 # The device the last install found its radio on (review 2026-11-16: run again without NEON_DEVICE,
 # a Nebra was set up as a RAK and its forwarder stopped for good).
-OLD_DEVICE=$(tr -cd 'a-z0-9-' < "$PREFIX/device" 2>/dev/null || true)
+OLD_DEVICE=$(tr -cd 'a-z0-9-' 2>/dev/null < "$PREFIX/device" || true)
 DEVICE=${NEON_DEVICE:-${OLD_DEVICE:-rak-v2}}
 REGION=${NEON_REGION:-${OLD_REGION:-EU868}}
 PRESET=${NEON_PRESET:-${OLD_PRESET:-LongFast}}
@@ -130,12 +130,19 @@ signed() {
 # The newest release's description (once); fails if there is none.
 latest_release() {
     [ -s "$REL/latest.json" ] || curl -fsSL -H "Accept: application/vnd.github+json" -o "$REL/latest.json" \
-        "https://api.github.com/repos/$GH_REPO/releases/latest"
+        "https://api.github.com/repos/$GH_REPO/releases/latest" && return 0
+    # The API refuses an address after 60 requests an hour (many homes can share one): the newest tag from
+    # github.com's own redirect then. The checks below stay the same.
+    rm -f "$REL/latest.json"
+    tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$GH_REPO/releases/latest") || return 1
+    case "$tag" in "https://github.com/$GH_REPO/releases/tag/v"*) ;; *) return 1 ;; esac
+    jq -n --arg t "${tag##*/}" --arg u "https://github.com/$GH_REPO/releases/download/${tag##*/}" \
+        '{tag_name: $t, download: $u}' > "$REL/latest.json"
 }
 # asset NAME FILE: download a file of the newest release, from github.com (not the API: one API
 # call per install, its limit is 60 an hour per address).
 asset() {
-    url=$(jq -r --arg n "$1" '[.assets[]? | select(.name == $n) | .browser_download_url][0] // empty' "$REL/latest.json")
+    url=$(jq -r --arg n "$1" 'if .download then "\(.download)/\($n)" else [.assets[]? | select(.name == $n) | .browser_download_url][0] // empty end' "$REL/latest.json")
     [ -n "$url" ] || { echo "the release has no $1"; return 1; }
     curl -fsSL --retry 3 -o "$2" "$url"
 }
@@ -143,7 +150,7 @@ asset() {
 vle() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 # An older release is never installed from here: making an old release the newest cannot bring back
 # its unchecked scripts or fixed bugs. Raised with each stable release (the one before it).
-MIN_RELEASE=0.16.7
+MIN_RELEASE=0.16.8
 # The scripts run as root: unless a branch or tag is given (or the private source is used), they
 # come from the newest release's tag and must match the tree hash its signed scripts.txt names.
 # Every failure stops the install (a download that fails is not "an older release").
@@ -399,7 +406,10 @@ if ! "$BIN" --help 2>/dev/null | grep -q NEON_PRESET; then
 fi
 
 step "Local name and Wi-Fi setup"
-sh "$REPO/hardware/scripts/network.sh" || echo "local name / hotspot not set up (the panel still works by address)"
+if sh "$REPO/hardware/scripts/network.sh"; then rm -f "$PREFIX/network.todo"; else
+    : > "$PREFIX/network.todo"
+    echo "local name / hotspot not set up yet: tried again by itself (the panel works by address)"
+fi
 
 # A setup code (owner 2026-11-08): until the setup page has saved settings, only whoever has it
 # can set the atom up. Optional since 2026-12-21 (owner: someone else on the network taking the
@@ -426,11 +436,41 @@ STOPPED=""
 # key is not chip-signed and earns no photons (docs/DIRECTORY.md). Not fatal: the atom works
 # without it, and helium.sh can be run again later. Kept off after `helium.sh --remove`; done again when
 # it was cut before its end (helium.installing).
+# NEON_HELIUM=0 is remembered (helium.off) until a run with NEON_HELIUM=1; and the owner's own LoRaWAN server
+# in the settings is never replaced by a run that does not ask for Helium.
+case "${NEON_HELIUM:-}" in
+    0) : > "$PREFIX/helium.off" ;;
+    "") own=$(sed -n 's/^lorawan *= *"\([^"]*\)".*/\1/p' "$PREFIX/neond.toml" 2>/dev/null | tail -n 1 || true)
+        if [ -e "$PREFIX/helium.off" ]; then NEON_HELIUM=0
+        elif [ -n "$own" ] && [ "$own" != 127.0.0.1:1680 ]; then
+            NEON_HELIUM=0
+            echo "LoRaWAN goes to $own (Settings): Helium's gateway is left out (NEON_HELIUM=1 installs it)"
+        fi ;;
+    *) rm -f "$PREFIX/helium.off" ;;
+esac
 if [ "${NEON_HELIUM:-1}" != 0 ] && grep -q '^NEON_ECC_I2C_BUS=' "$REPO/hardware/devices/$DEVICE.env" \
     && { [ ! -f /etc/systemd/system/helium-gateway.service ] || [ -e "$PREFIX/helium.installing" ]; }; then
     step "Helium gateway (the hotspot's key signs the atom's)"
-    sh "$REPO/hardware/scripts/helium.sh" "$DEVICE" "$REGION" \
-        || echo "Helium gateway not set up; run later: sudo sh $REPO/hardware/scripts/helium.sh $DEVICE $REGION"
+    # On the SD card's first start a few times (nobody can run it later there, and without it the chip
+    # never signs the atom's key).
+    helium_tries=1
+    [ "${NEON_FIRSTBOOT:-0}" != 1 ] || helium_tries=4
+    helium_ok=
+    while [ "$helium_tries" -gt 0 ]; do
+        helium_tries=$((helium_tries - 1))
+        sh "$REPO/hardware/scripts/helium.sh" "$DEVICE" "$REGION" && { helium_ok=1; break; }
+        [ "$helium_tries" = 0 ] || sleep 30
+    done
+    if [ -n "$helium_ok" ]; then rm -f "$PREFIX/helium.todo"; else
+        echo "$DEVICE $REGION" > "$PREFIX/helium.todo"
+        echo "Helium gateway not set up yet: tried again by itself (now: sudo sh $REPO/hardware/scripts/helium.sh $DEVICE $REGION)"
+    fi
+fi
+[ "${NEON_HELIUM:-1}" != 0 ] || rm -f "$PREFIX/helium.todo"
+# What did not download is tried again until it does, also after a restart (neon-finish.sh).
+if [ -e "$PREFIX/network.todo" ] || [ -e "$PREFIX/helium.todo" ]; then
+    install -m 644 "$REPO/hardware/systemd/neon-finish.service" /etc/systemd/system/neon-finish.service &&
+        systemctl daemon-reload && systemctl enable -q neon-finish && systemctl restart --no-block neon-finish || true
 fi
 
 IP=$(hostname -I 2>/dev/null | cut -d' ' -f1)
