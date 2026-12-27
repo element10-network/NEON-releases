@@ -150,7 +150,7 @@ asset() {
 vle() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 # An older release is never installed from here: making an old release the newest cannot bring back
 # its unchecked scripts or fixed bugs. Raised with each stable release (the one before it).
-MIN_RELEASE=0.16.8
+MIN_RELEASE=0.16.9
 # The scripts run as root: unless a branch or tag is given (or the private source is used), they
 # come from the newest release's tag and must match the tree hash its signed scripts.txt names.
 # Every failure stops the install (a download that fails is not "an older release").
@@ -462,7 +462,8 @@ if [ "${NEON_HELIUM:-1}" != 0 ] && grep -q '^NEON_ECC_I2C_BUS=' "$REPO/hardware/
         [ "$helium_tries" = 0 ] || sleep 30
     done
     if [ -n "$helium_ok" ]; then rm -f "$PREFIX/helium.todo"; else
-        echo "$DEVICE $REGION" > "$PREFIX/helium.todo"
+        # (Asked for by name: also when the settings still name another LoRaWAN server.)
+        echo "$DEVICE $REGION${NEON_HELIUM:+ asked}" > "$PREFIX/helium.todo"
         echo "Helium gateway not set up yet: tried again by itself (now: sudo sh $REPO/hardware/scripts/helium.sh $DEVICE $REGION)"
     fi
 fi

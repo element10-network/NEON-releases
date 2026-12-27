@@ -167,7 +167,8 @@ systemctl restart helium-gateway
 
 set_lorawan "$LORAWAN"
 sync
-rm -f "$UNFINISHED"
+# (Done, by whichever way it was started: nothing left for neon-finish.sh.)
+rm -f "$UNFINISHED" "$PREFIX/helium.todo"
 systemctl restart neond 2>/dev/null || true
 
 sleep 5
