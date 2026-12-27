@@ -111,12 +111,16 @@ their own: they sign up for one at element10.network.
   it), check that the phone or computer is on the same network, then look again. A VPN or iCloud Private Relay on it hides
   which network it is on: turn it off for that page (iPhone: Settings, Wi-Fi, the **i** of your network, Limit IP Address Tracking).
 - The browser says there is no such site after **Open**: your router hides addresses that lead into your home (DNS rebind
-  protection). Open **http://*atom name*.local** instead (it stands under **Open**), or allow `neon.directory` in the router.
+  protection). Allow `neon.directory` in the router, or open **http://*atom name*.local** instead (it stands under **Open**). The
+  browser warns there that the connection is not private, as the atom made that certificate itself: choose **Advanced**, then
+  continue (Safari: **Show Details**, then visit this website).
 - No internet (neon.directory does not open): the atom still works on your own network. On a phone or
   computer on that network open **http://*atom name*.local** (e.g. `http://sunny-curly-cougar.local`;
-  if that does not open either, the atom's address from your router with `:8080`).
+  if that does not open either, the atom's address from your router with `:8080`), with the same warning.
 - The **Meshtastic** page stays empty for an hour although there are Meshtastic users nearby: check the
   Meshtastic preset (**Settings → Meshtastic → Radio**) with your local group.
+- The **MeshCore** page (a MeshCore radio on USB, optional) stays almost empty: from inside a room it hears only nodes nearby. Put
+  its antenna by a window or outside, 1 to 2 metres from the hotspot and its power supply. Never run it without its antenna.
 - **Meshtastic** stays yellow or red in the bottom bar (the hotspot's radio does not answer): unplug the power for
   10 seconds.
 - Anything else: send a screenshot of the page to **neon-testers@enzyme42.com**.

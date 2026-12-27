@@ -57,6 +57,7 @@
   .rows li { padding: var(--m); border-top: 1px solid var(--line); }
   .rows li:nth-child(-n+2) { border-top: 0; }
   .rows li:nth-child(2n) { border-left: 1px solid var(--line); }
+  .rows li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .note { padding: var(--m); color: var(--heading); border-top: 1px solid var(--line); font-size: 14px; }
   .note b { color: var(--text); }
   footer { color: var(--heading); font-size: 13px; text-align: center; padding: 0 var(--m) var(--s); }
@@ -222,11 +223,15 @@
       <li><h3>The code is not accepted</h3><p>Check it letter by letter. One code works for two atoms (a second one after a reset). Lost or used up:
         <a href="./#join">sign up</a> again for a new one.</p></li>
       <li><h3>The code is accepted, but the atom does not open</h3><p>The page says what it waits for. In a busy week all 50 new certificates are taken: yours comes
-        by itself on the day shown. The atom runs anyway: open it at <code>http://</code><i>its name</i><code>.local</code>.</p></li>
+        by itself on the day shown. The atom runs anyway: open it at <code>http://</code><i>its name</i><code>.local</code> (the browser
+        warns that it is not private: see the next one).</p></li>
       <li><h3>The browser says there is no such site</h3><p>Some routers hide addresses that lead into your home (DNS rebind protection). Go back to
-        neon.directory: under <b>Open</b> stands the atom's other address, <code>http://</code><i>its name</i><code>.local</code>.</p></li>
+        neon.directory: under <b>Open</b> stands the atom's other address, <code>http://</code><i>its name</i><code>.local</code>. The browser warns there that the connection is not private, as the atom made that certificate itself: choose <b>Advanced</b>, then
+        continue (Safari: <b>Show Details</b>, then visit this website).</p></li>
       <li><h3>The Meshtastic page stays empty</h3><p>Check the preset under <b>Settings → Meshtastic → Radio</b>. An antenna by a window or outside hears far more
         than one inside a room.</p></li>
+      <li><h3>The MeshCore page stays empty</h3><p>The optional MeshCore radio hears only nodes nearby from inside a room. Put its antenna by a window or outside, 1 to 2
+        metres from the hotspot. Never run it without its antenna.</p></li>
       <li><h3>Back to Helium</h3><p>RAK: put the old card back. Nebra: the copy on the flasher card can be written back, but that takes some commands: write to
         us and we help.</p></li>
       <li><h3>Anything else</h3><p>Write to <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a>, with a photo or a screenshot of what you see.</p></li>

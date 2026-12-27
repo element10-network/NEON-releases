@@ -360,17 +360,20 @@ ap_on && ap_stop
 status "installing (the packet forwarder is built here: up to 30 minutes)"
 tries=0
 # (setup.sh first repairs what a power cut in an earlier try left of the packages and the scripts.)
+# (Only this try's part of the log names the reason.)
+from=$(wc -l < "$LOG")
 until NEON_FIRSTBOOT=1 sh /opt/neon/image/setup.sh; do
     # As long as it takes (review 2026-12-27: it gave up after three quick tries, and an atom whose internet
     # was away for a few minutes stayed dead until someone unplugged it): a minute apart twice, then 5, 10,
     # 20 and every 30 minutes, each time once the internet is there.
     tries=$((tries + 1))
     case $tries in 1 | 2) pause=1 ;; 3) pause=5 ;; 4) pause=10 ;; 5) pause=20 ;; *) pause=30 ;; esac
-    why=$(grep '^ERROR: ' "$LOG" | tail -n 1)
-    status "the install did not finish${why:+ (${why#ERROR: })}; trying again in $pause min"
+    why=$(tail -n +$((from + 1)) "$LOG" | grep -aE '^(ERROR|E|fatal): ' | tail -n 1)
+    status "the install did not finish${why:+ (${why#*: })}; trying again in $pause min"
     sleep $((pause * 60))
     until getent hosts api.github.com >/dev/null 2>&1; do sleep 10; done
     status "installing again (try $((tries + 1)))"
+    from=$(wc -l < "$LOG")
 done
 
 # (What was installed is on the disk before the mark that says so: review 2026-12-21.)
