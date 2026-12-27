@@ -104,7 +104,7 @@
       <li>A network cable to your router (even if it will use Wi-Fi later), then the power.</li>
       <li>Wait up to <b>30 minutes</b> the first time. Leave it alone meanwhile.</li>
     </ol>
-    <p class="small" style="margin-top:1.6mm">No cable? A few minutes after power-on the atom opens its own Wi-Fi, <b>Neon Setup …</b>.
+    <p class="small" style="margin-top:1.6mm">RAK, no cable? A few minutes after power-on it opens its own Wi-Fi, <b>Neon Setup …</b>.
       Join it with your phone (no page? open http://10.42.0.1), choose your home Wi-Fi, type its password, <b>Join</b>.
       Put your phone back on your home Wi-Fi, wait up to 30 minutes, then step 2. If Neon Setup comes back, join it again: it says what went wrong.</p>
   </section>
@@ -112,10 +112,10 @@
   <section>
     <h2><span class="n">2</span>Set it up (one page)</h2>
     <p>On a phone or computer on the same network, open <b>neon.directory</b>: it lists the atoms on your
-      network. Type the <b>invite code</b> from your sign-up next to yours (its name is above); a few minutes later, press <b>Open</b>. Bookmark the page that opens, or come back
+      network. Type the <b>invite code</b> from your sign-up next to yours (its name is above): a minute or two later the page opens it (in a busy week it shows the day). Bookmark it, or come back
       through neon.directory.</p>
     <ol>
-      <li><b>Network connection:</b> Cable, or Wi-Fi to place it away from the router (then unplug the cable).</li>
+      <li><b>Network connection:</b> Cable, or on a RAK Wi-Fi to place it away from the router (then unplug the cable).</li>
       <li><b>Your name:</b> how other people see you on the Plasma and in Meshtastic (your name, not the
         machine's: the atom has named itself, as written above).</li>
       <li><b>Meshtastic preset:</b> the one the Meshtastic users near you use. Ask your local Meshtastic group: it
@@ -191,8 +191,7 @@
           open <code>http://<i>atom name</i>.local</code> (the name on the front).</li>
         <li><b>Meshtastic stays empty</b> for an hour with users nearby: check the Meshtastic preset with your local
           group (<b>Settings → Meshtastic → Radio</b>).</li>
-        <li><b>“Meshtastic” grey</b> at the bottom: restart from the power button at the top right,
-          or unplug the power for 10 seconds.</li>
+        <li><b>“Meshtastic” yellow or red</b> at the bottom for long: unplug the power for 10 seconds.</li>
         <li><b>Forgot the password:</b> write to us.</li>
         <li><b>Anything else:</b> a screenshot of the page to the address below.</li>
       </ul>
@@ -201,8 +200,9 @@
       <h2>What the atom shares</h2>
       <ul>
         <li><b>With the electrodes</b> (the network's servers): a fingerprint and the signal of the packets it
-          hears, not their contents; its position as you share it; its wallet.</li>
-        <li><b>With every atom:</b> its name, version, shared position, wallet, and your profile if you set one.</li>
+          hears, not their contents; its position to about 100 m, unless you share none; its wallet.</li>
+        <li><b>With every atom:</b> its name, version, shared position, wallet, the address of the Helium
+          hotspot it was, and your profile if you set one.</li>
         <li>Direct messages between operators are end-to-end encrypted. Your password and wallet keys never leave
           your devices.</li>
       </ul>
@@ -211,7 +211,8 @@
 
   <section class="warn small">
     <b>Giving it back or passing it on:</b> with the atom online, <b>Settings → Show advanced settings → Reset atom</b>, type RESET and confirm.
-    It retires its key on the network and wipes your settings, messages, wallet and Wi-Fi. Then hand it over with this sheet.
+    It retires its key on the network and wipes your settings, messages, wallet and Wi-Fi. Write down the setup code
+    it then shows and hand it over with the atom and this sheet. The next owner signs up at element10.network for an invite code of their own.
   </section>
 
   <footer><span>Questions, problems, screenshots: <b>neon-testers@enzyme42.com</b></span><span>element10.network</span></footer>

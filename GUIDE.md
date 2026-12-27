@@ -8,18 +8,21 @@ on the main Solana network yet.
 
 ## 1. Plug it in
 
+Starting from an old hotspot? How to write the card for a RAK or a Nebra, step by step:
+**[element10.network/install.html](https://element10.network/install.html)**.
+
 1. Connect the antenna before the power (a radio without its antenna can be damaged).
 2. Connect a network cable to your router, then the power.
 3. Wait up to 30 minutes the first time.
 
-No cable? A few minutes after you switch it on (up to about 5 the first time **(verify)**), the atom opens its
-own Wi-Fi called **Neon Setup …**. Join it with your phone: a page opens by itself (if not, open
+No cable? (A RAK only: a Nebra always needs the cable.) A few minutes after you switch it on (up
+to about 5 the first time **(verify)**), the atom opens its own Wi-Fi called **Neon Setup …**. Join it with your phone: a page opens by itself (if not, open
 **http://10.42.0.1** in the browser; if the phone says the network has no internet, choose to stay connected).
 Choose your home Wi-Fi, type its password and press **Join**. The Neon Setup network goes away: put your phone
 back on your home Wi-Fi, wait up to 30 minutes while the atom installs, then go on with step 2. If it cannot
 join, Neon Setup comes back after a few minutes: join it again, the page says what went wrong.
 
-Later, with no network (moved, a new router), the atom opens its own Wi-Fi again after 2 minutes, now called
+Later, with no network (moved, a new router), a RAK opens its own Wi-Fi again after 2 minutes, now called
 **Neon …**. Join it, log in with the panel password, and under **Settings → Network** choose **Wi-Fi**, then
 your network, **Connect**.
 
@@ -28,18 +31,21 @@ your network, **Connect**.
 **Do it straight away.** Once the install is done, the atom waits in setup mode, open to anyone on your
 network (or on its open setup Wi-Fi) until its setup page is saved. Whoever saves it first sets the atom up as
 theirs. If the page does not let you set it up (it asks to log in, or says it is already set up, and you did
-not do it), someone else got there first: write the SD card again (for a Nebra, its flasher card) and start
-over.
+not do it), someone else got there first: write the SD card again and start over
+(a Nebra: put its flasher card in a computer, delete `neon-flash-done.txt` on **FLASH-BOOT** and run the card
+again; do not write that card anew: the copy of your old system is on it).
 
 1. On a computer or phone on the same network, open **neon.directory**: it lists the atoms on your
    network. For a new atom it asks for your **invite code** (XXXX-XXXX, from your sign-up at element10.network):
-   type it there and press **Use the code**. The atom shows "Code accepted" for a few minutes, then **Open**.
+   type it there and press **Use the code**. The page checks the
+   hotspot's security chip by itself and, a minute or two later, opens the atom at its secure address. In a busy week
+   (50 new atoms) it shows the day the atom's certificate comes; the atom works meanwhile.
    No code at hand? The atom still opens at **http://*atom name*.local** on your own network, and its setup page
    has a field for the code too.
 2. Only if you wrote a setup password in `neon.txt` on the SD card (`NEON_SETUP_PASSWORD`; there is none by
    default) the page first asks for it, as a **setup code**; it also opens the **Neon Setup** Wi-Fi then.
    An atom reset by its owner asks for the code the reset showed them: ask whoever gave you the atom.
-3. The setup page is one page: **Network connection** (Cable or Wi-Fi), **your name** (the atom names
+3. The setup page is one page: **Network connection** (Cable, or on a RAK Wi-Fi), **your name** (the atom names
    itself), the **Invite code** (only if you have not typed it at neon.directory), the **Meshtastic preset**, a
    **panel password**, then **Payout wallet** and **Position**. The preset must be the one the
    Meshtastic users near you use: it often differs from region to region (in Poland from one area to the
@@ -68,9 +74,21 @@ A printable sheet to keep with the atom (setup in short and a test checklist): [
 ## 4. What your atom shares
 
 - **With the electrodes:** reports of the radio packets it hears (a fingerprint and the signal, not the
-  messages' contents), its position as you chose to share it, and its wallet.
-- **With every atom:** its name, software version, the position as shared, its wallet, and your profile
-  picture and words if you set them.
+  messages' contents), its position as you chose to share it, and its wallet. Unless you chose to share no
+  position, they also get it to about 100 m, sealed so that only they can read it (it checks who hears whom).
+- **With every atom:** its name, software version, the position as shared, its wallet, the internet addresses it
+  can be reached at, your profile picture and words if you set them, and the address of the Helium hotspot it was.
+  Helium shows where that hotspot was registered, also if you share no position here.
+- **On the electrodes' public explorer page:** its name, version, shared position and
+  photons, and the wallets paid each week.
+- **Public Meshtastic channels:** texts and positions whose sender allowed it ("OK to MQTT") go on to the
+  electrodes and the other atoms. With a MeshCore radio, so do the nodes' announcements it hears and the texts of
+  the Public channel.
+- **Internet address:** the servers it talks to see it, as with any connection; the electrodes note it in their logs.
+- **Maps and GIFs:** maps load their pictures from OpenStreetMap, GIFs from GIPHY: they see your internet address
+  and which area or GIF you look at.
+- **Weather by radio:** when a phone nearby asks the atom for the weather, it asks Open-Meteo for its area (its
+  position to about 1 km). Off with **Settings → Meshtastic → Node → Services on air**.
 - **Messages:** direct messages between operators are end-to-end encrypted; channels are encrypted with
   their key, and # Earth can be read by every atom. Meshtastic direct messages pass through unread.
 - **Help neighbours** (on by default, **Settings → Meshtastic → Node**): tells other operators how well your atom hears
@@ -83,17 +101,22 @@ network holds about you: write to **neon-testers@enzyme42.com**.
 
 With the atom online: **Settings → Show advanced settings** (at the bottom) **→ Reset atom**, type RESET and
 confirm. It retires its key on the
-network, wipes your settings, messages, wallet and Wi-Fi, and starts as new.
+network, wipes your settings, messages, wallet and Wi-Fi, and starts as new. It shows a new **setup code**: write it down
+and pass it on with the atom, the setup page asks for it. At neon.directory the next owner needs an **invite code** of
+their own: they sign up for one at element10.network.
 
 ## If something is wrong
 
 - The atom is not listed at neon.directory: wait 30 minutes after the first power-up (the first start installs
-  it), check that the phone or computer is on the same network, then look again.
+  it), check that the phone or computer is on the same network, then look again. A VPN or iCloud Private Relay on it hides
+  which network it is on: turn it off for that page (iPhone: Settings, Wi-Fi, the **i** of your network, Limit IP Address Tracking).
+- The browser says there is no such site after **Open**: your router hides addresses that lead into your home (DNS rebind
+  protection). Open **http://*atom name*.local** instead (it stands under **Open**), or allow `neon.directory` in the router.
 - No internet (neon.directory does not open): the atom still works on your own network. On a phone or
   computer on that network open **http://*atom name*.local** (e.g. `http://sunny-curly-cougar.local`;
   if that does not open either, the atom's address from your router with `:8080`).
 - The **Meshtastic** page stays empty for an hour although there are Meshtastic users nearby: check the
   Meshtastic preset (**Settings → Meshtastic → Radio**) with your local group.
-- **Meshtastic** stays grey in the bottom bar (the packet forwarder is not connected): restart the atom from the power button at the
-  top right of the panel, or unplug the power for 10 seconds.
+- **Meshtastic** stays yellow or red in the bottom bar (the hotspot's radio does not answer): unplug the power for
+  10 seconds.
 - Anything else: send a screenshot of the page to **neon-testers@enzyme42.com**.

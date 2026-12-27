@@ -107,6 +107,16 @@ def wifi_profiles():
     return {f[0] for f in map(fields, r.stdout.splitlines()) if len(f) >= 2 and f[1] == "802-11-wireless"}
 
 
+def profiles_of(ssid, uuids):
+    """Those of these profiles that are for this network."""
+    out = []
+    for uuid in uuids:
+        ok, name = nmcli("-e", "no", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid)
+        if ok and name == ssid:
+            out.append(uuid)
+    return out
+
+
 def nmcli(*args, timeout=60):
     try:
         r = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout)
@@ -125,10 +135,15 @@ def join(ssid, password, hidden):
             nmcli("connection", "down", CON)
             time.sleep(2)
             ok, err = False, ""
-            for _ in range(2):
+            for n in range(2):
+                # What the first try left: with it nmcli would only change its password, which
+                # NetworkManager 1.50 to 1.54 refuse ("key-mgmt: property is missing").
+                for uuid in wifi_profiles() - before:
+                    nmcli("connection", "delete", "uuid", uuid)
                 nmcli("device", "wifi", "rescan", "ifname", DEV)
                 time.sleep(5)
-                args = ["--wait", "45", "device", "wifi", "connect", ssid, "ifname", DEV]
+                args = ["--wait", "45", "device", "wifi", "connect", ssid, "ifname", DEV,
+                        "name", f"{ssid} {int(time.time())}"]   # a new profile, not one saved before
                 if password:
                     args += ["password", password]
                 if hidden:
@@ -137,6 +152,9 @@ def join(ssid, password, hidden):
                 if ok:
                     break
             if ok:
+                # The ones saved before for this network (a wrong password in neon.txt or Imager) go.
+                for uuid in profiles_of(ssid, before):
+                    nmcli("connection", "delete", "uuid", uuid)
                 write(STATUS, f"Joined {ssid}.")
                 write(JOINED, ssid)
             else:

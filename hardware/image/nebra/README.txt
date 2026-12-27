@@ -8,8 +8,8 @@ without any input:
  0. checks neon.txt: with a mistake in it, it stops before it writes anything (the reason is on the HDMI
     screen and in neon-flash.log here). Correct neon.txt and run the card again;
  1. because "backup-emmc" is here: creates partition 2 (NEON-BACKUP) on the rest of the card and saves the
-    whole eMMC there (emmc.img.zst, its sha256 and the partition table), checked against the eMMC. Delete
-    backup-emmc to skip it (a card with a backup on it already skips it too);
+    whole eMMC there (emmc-<its number>.img.zst, its sha256 and the partition table), checked against the eMMC. Delete
+    backup-emmc to skip it (a card with this Nebra's backup on it already skips it too);
  2. writes neon-emmc.img.xz (Armbian Trixie minimal for the Rock Pi 4B+ with Neon's first-boot installer)
     to the eMMC and reads it back;
  3. gives the eMMC's root file system its own UUID and puts neon.txt on it;
@@ -26,7 +26,7 @@ put the card in and power on: it writes the eMMC again.
 Progress: the serial console (UART2, 1500000 baud) and the HDMI screen show "neon-flash:" lines;
 neon-flash.log lands here at the end (or on failure, when it stops and does not power off).
 
-Back to Helium: write emmc.img.zst from partition 2 back to the eMMC (zstd -dc emmc.img.zst | dd of=<eMMC>)
+Back to Helium: write emmc-<number>.img.zst from partition 2 back to the eMMC (zstd -dc emmc-*.img.zst | dd of=<eMMC>)
 from a stock Armbian card, which boots through the eMMC's new bootloader.
 
 How the card starts: resinOS_uEnv.txt redefines set_os_cmdline, which balena's boot command runs after

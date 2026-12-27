@@ -181,8 +181,8 @@ if [ -n "$cb" ]; then
     printf '{%s}\n' "$cb" > "$WORK/clawback.json"
     set -- "$@" --clawback "$WORK/clawback.json"
 fi
-# Excused days of this epoch only (its week, the day before and the day after: rules v16 read them),
-# each DATE:PEER; a malformed entry is refused, not skipped.
+# Excused days of this epoch only (its week, the day before and the day after: rules v16 read them;
+# epoch 0 counts every day before it too), each DATE:PEER; a malformed entry is refused, not skipped.
 first=$(date -u -d "$LAUNCH + $((N * 7 - 1)) days" +%F)
 last=$(date -u -d "$LAUNCH + $((N * 7 + 7)) days" +%F)
 for x in ${EXCUSE:-}; do
@@ -192,7 +192,8 @@ for x in ${EXCUSE:-}; do
     esac
     case "${x#*:}" in *[!0-9A-Za-z]*) echo "EXCUSE in $CONF: $x: not a peer ID"; exit 1 ;; esac
     d=${x%%:*}
-    { [ "$d" \< "$first" ] || [ "$d" \> "$last" ]; } && continue
+    # (Epoch 0 counts the days before the launch too.)
+    { { [ "$N" -gt 0 ] && [ "$d" \< "$first" ]; } || [ "$d" \> "$last" ]; } && continue
     set -- "$@" --excuse "$x"
 done
 [ "${FORCE:-0}" = 1 ] && set -- "$@" --force
@@ -270,10 +271,14 @@ else
         h=$(jq -S -c . "$old" | sha256sum | cut -c1-64)
         mkdir -p "$EPOCHS/pending/replaced"
         cp "$old" "$EPOCHS/pending/replaced/epoch-$N-$h.json"
-        install -m 644 "$OUT" "$old.new" && mv -f "$old.new" "$old"
+        # (Two lines: set -e does not see the first of an "&&" fail, a full disk was reported as done.)
+        install -m 644 "$OUT" "$old.new"
+        mv -f "$old.new" "$old"
         echo "epoch $N computed again with another result (a registry change, a clawback, an excuse or a late log): $old replaced"
     else
-        install -m 644 "$OUT" "$old.new" && mv -f "$old.new" "$old"
+        # (Two lines: set -e does not see the first of an "&&" fail, a full disk was reported as done.)
+        install -m 644 "$OUT" "$old.new"
+        mv -f "$old.new" "$old"
         echo "epoch $N computed: post its root with the multisig, then move $old to $EPOCHS/"
     fi
 fi

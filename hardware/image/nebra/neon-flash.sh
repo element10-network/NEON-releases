@@ -97,7 +97,7 @@ IMG=$BOOT/neon-emmc.img.xz
 SIZE=$(xz --robot --list "$IMG" | awk '$1=="totals"{print $5}')
 [ -n "$SIZE" ] && [ "$SIZE" -gt 0 ] || fail "cannot read neon-emmc.img.xz"
 [ "$SIZE" -lt "$(blockdev --getsize64 "$EMMC")" ] || fail "the image is larger than the eMMC"
-grep -qs " $EMMC" /proc/mounts && fail "the eMMC is mounted"
+grep -qs "^$EMMC" /proc/mounts && fail "the eMMC is mounted"
 
 # 1. Backup
 if [ -e "$BOOT/backup-emmc" ]; then
@@ -115,20 +115,24 @@ if [ -e "$BOOT/backup-emmc" ]; then
     mkfs.ext4 -q -F -L NEON-BACKUP "${CARD}p2" >> "$LOG" 2>&1 || fail "mkfs.ext4"
   fi
   mount "${CARD}p2" "$BK" || fail "cannot mount the backup partition"
-  if [ -e "$BK/emmc.done" ]; then
+  # Each Nebra's own, by its eMMC's number: a card written again keeps the partition of an earlier use, and
+  # another board's backup there is not this one's.
+  ID=${NEON_FLASH_ID:-$(cat "/sys/block/${EMMC##*/}/device/cid" 2>/dev/null)}
+  B=$BK/emmc-${ID:-unknown}
+  if [ -n "$ID" ] && [ -e "$B.done" ]; then
     say "the backup is already on the card, skipping it"
   else
-    rm -f "$BK"/emmc.*
-    sfdisk -d "$EMMC" > "$BK/emmc.partitions.txt" 2>&1
+    rm -f "$B".*
+    sfdisk -d "$EMMC" > "$B.partitions.txt" 2>&1
     say "backing up the eMMC to the card (about 10 to 20 minutes)"
-    dd if="$EMMC" bs=4M status=none | tee >(sha256sum | cut -d' ' -f1 > "$BK/emmc.sha256") \
-      | zstd -T0 -3 -q -o "$BK/emmc.img.zst"
-    ps="${PIPESTATUS[*]}"; [ "$ps" = "0 0 0" ] || fail "the backup did not complete ($ps; card full?)"
+    dd if="$EMMC" bs=4M status=none | tee >(sha256sum | cut -d' ' -f1 > "$B.sha256") \
+      | zstd -T0 -3 -q -o "$B.img.zst"
+    ps="${PIPESTATUS[*]}"; [ "$ps" = "0 0 0" ] || fail "the backup did not complete ($ps). If the card is full (it may hold another Nebra's backup), use another card"
     sleep 2; sync
     say "checking the backup"
-    [ "$(zstd -dc "$BK/emmc.img.zst" | sha256sum | cut -d' ' -f1)" = "$(cat "$BK/emmc.sha256")" ] || fail "the backup does not match the eMMC"
-    touch "$BK/emmc.done"; sync
-    say "backup done: $(du -h "$BK/emmc.img.zst" | cut -f1)"
+    [ "$(zstd -dc "$B.img.zst" | sha256sum | cut -d' ' -f1)" = "$(cat "$B.sha256")" ] || fail "the backup does not match the eMMC"
+    touch "$B.done"; sync
+    say "backup done: $(du -h "$B.img.zst" | cut -f1)"
   fi
   umount "$BK"
 fi

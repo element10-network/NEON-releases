@@ -109,20 +109,22 @@ update() {
     exec 8>>"$STATE/epochs/.lock"
     chown "$USER_NAME:$USER_NAME" "$STATE/epochs" "$STATE/epochs/.lock" 2>/dev/null || true
     flock -n 8 || die "a posting run or another update is going: update when it is over"
-    # Everything checked: install.
+    # Everything checked: install. Each beside its place first, then renamed over it: a full disk or a power
+    # cut leaves the old one whole (this script is one of them).
+    put() { # put MODE FILE FOLDER
+        t="$3/${2##*/}"
+        install -m "$1" "$2" "$t.new" && sync "$t.new" && mv -f "$t.new" "$t" || { rm -f "$t.new"; die "$t could not be written (disk full?)"; }
+    }
     for tool in neon-oracle neon-token; do
-        [ -f "$TMP/$tool" ] && install -m 755 "$TMP/$tool" "$BIN/$tool"
+        [ ! -f "$TMP/$tool" ] || put 755 "$TMP/$tool" "$BIN"
     done
     mkdir -p "$POST_DIR" "$HOME_DIR"
-    install -m 755 "$TMP/src/hardware/scripts/neon-post.sh" "$POST_DIR/neon-post.sh"
-    install -m 644 "$TMP/src/hardware/systemd/neon-post.service" "$TMP/src/hardware/systemd/neon-post.timer" /etc/systemd/system/
-    # The automatic updates' units (turned on in the menu, off until then).
-    for u in neon-vault-update.service neon-vault-update.timer; do
-        [ -f "$TMP/src/hardware/systemd/$u" ] && install -m 644 "$TMP/src/hardware/systemd/$u" /etc/systemd/system/
+    put 755 "$TMP/src/hardware/scripts/neon-post.sh" "$POST_DIR"
+    # (The automatic updates' units: turned on in the menu, off until then.)
+    for u in neon-post.service neon-post.timer neon-vault-update.service neon-vault-update.timer neon-vault-monitor.service; do
+        [ ! -f "$TMP/src/hardware/systemd/$u" ] || put 644 "$TMP/src/hardware/systemd/$u" /etc/systemd/system
     done
-    [ -f "$TMP/src/hardware/systemd/neon-vault-monitor.service" ] &&
-        install -m 644 "$TMP/src/hardware/systemd/neon-vault-monitor.service" /etc/systemd/system/
-    install -m 755 "$TMP/src/hardware/vault/vault.sh" "$HOME_DIR/vault.sh"
+    put 755 "$TMP/src/hardware/vault/vault.sh" "$HOME_DIR"
     systemctl daemon-reload
     # The posting log kept across restarts too (journald writes to disk once this folder exists).
     if [ ! -d /var/log/journal ]; then
@@ -457,6 +459,7 @@ monitor_py() {
 # only scroll the two lists.
 import ctypes
 import curses
+import datetime
 import functools
 import json
 import locale
@@ -1179,8 +1182,18 @@ class Screen:
         e = ex.get("epochs")
         if isinstance(e, list) and e and isinstance(e[0], dict):
             e = e[0]
-            total = num(e.get("total")) / 1e6
-            out += field("Last epoch", f"{n(e.get('epoch'))} ({n(e.get('start'))} to {n(e.get('end'))}): {total:,.2f} NEON to {n(e.get('wallets'))} wallet(s)")
+            # `end` is the day after the last one; `total` is every epoch's so far (an electrode
+            # before 0.16.9 sends only that one).
+            end = n(e.get("end"))
+            try:
+                end = (datetime.date.fromisoformat(end) - datetime.timedelta(days=1)).isoformat()
+            except (ValueError, OverflowError):
+                pass
+            if e.get("paid_total") is None:
+                what = f"{num(e.get('total')) / 1e6:,.2f} NEON in all so far"
+            else:
+                what = f"{num(e.get('paid_total')) / 1e6:,.2f} NEON to {n(e.get('wallets'))} wallet(s)"
+            out += field("Last epoch", f"{n(e.get('epoch'))} ({n(e.get('start'))} to {end}): {what}")
         return out
 
     def atom_lines(self, ex, w):
@@ -1501,7 +1514,8 @@ monitor_top() {
                 "Connected    \($c.atoms|n) atoms, \($c.behind_router|n) behind a router, \($c.ipv6|n) over IPv6; versions " +
                 ([($c.versions | objects // {}) | to_entries[] | "\(.key|n) x\(.value|n)"] | join(", ")) else empty end),
             (if (.epochs | type) == "array" and (.epochs | length) > 0 and (.epochs[0] | type) == "object" then .epochs[0] as $e |
-                "Last epoch   \($e.epoch|n) (\($e.start|n) to \($e.end|n)): \($e.total|neon) NEON to \($e.wallets|n) wallet(s)" else empty end)
+                "Last epoch   \($e.epoch|n) (\($e.start|n) to \($e.end | . as $d | try (strptime("%Y-%m-%d") | mktime - 86400 | strftime("%Y-%m-%d")) catch ($d|n))): " +
+                (if $e.paid_total == null then "\($e.total|neon) NEON in all so far" else "\($e.paid_total|neon) NEON to \($e.wallets|n) wallet(s)" end) else empty end)
         ' "$TMP/explore.json" 2>/dev/null
         rule
         title "ATOMS"
@@ -1555,7 +1569,7 @@ menu() {
                     whiptail --yesno "Turn the posting timer on (daily 03:15 UTC)? First make sure the old posting machine's timer is off: two posters must never run." 10 72 && as_root systemctl enable --now neon-post.timer || true
                 fi ;;
             # A port changed in the settings is opened at once.
-            edit) as_root nano "$CONF" || true; as_root "$0" firewall > /tmp/vault-out 2>&1 || whiptail --title "Firewall" --scrolltext --textbox /tmp/vault-out 16 78 || true ;;
+            edit) as_root nano "$CONF" || true; { as_root "$0" firewall > /tmp/vault-out 2>&1 && [ ! -s /tmp/vault-out ]; } || whiptail --title "Firewall" --scrolltext --textbox /tmp/vault-out 16 78 || true ;;
             reboot) whiptail --yesno "Restart the vault?" 8 40 && as_root systemctl reboot || true ;;
             off) whiptail --yesno "Shut the vault down? Nothing is posted while it is off." 8 64 && as_root systemctl poweroff || true ;;
         esac

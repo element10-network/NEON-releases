@@ -34,6 +34,13 @@ drop_replaced() {
     rm -f "$EPOCHS/pending/replaced/epoch-$n-"*.json
     set -f
 }
+# A `done` cut short (a restart between its two moves) leaves only epoch-N.json.filing: back to pending, or
+# nothing would ever show it again. Older than a minute (by its last rename) unless told otherwise.
+unfile() {
+    [ -e "$1.filing" ] && [ ! -e "$1" ] && [ ! -e "$EPOCHS/${1##*/}" ] || return 0
+    [ -n "$(find "$1.filing" -cmin +1)" ] || [ "${2:-}" = now ] || return 0
+    mv "$1.filing" "$1"
+}
 case "$what" in
     list)
         # File names expanded here only (`set -f` above switched them off for the request, and
@@ -41,6 +48,9 @@ case "$what" in
         set +f
         # (Not one filed already: a pending file left behind for it is stale, and listed it stopped
         # every later epoch, as `done` refuses it; review 2026-11-23.)
+        for f in "$EPOCHS"/pending/epoch-*.json.filing; do
+            unfile "${f%.filing}"
+        done
         for f in "$EPOCHS"/pending/epoch-*.json; do
             [ -e "$f" ] || continue
             f=${f##*/epoch-}
@@ -98,6 +108,7 @@ case "$what" in
             [ "${#want}" -eq 64 ] || { echo "not a hash: $want" >&2; exit 2; }
         fi
         f="$EPOCHS/pending/epoch-$n.json"
+        unfile "$f" now
         # Filed already with the hash asked for (a run that filed it, then lost the answer): done,
         # and a pending file left for it since is stale (review 2026-11-23: it was refused for good).
         if [ -e "$EPOCHS/epoch-$n.json" ]; then

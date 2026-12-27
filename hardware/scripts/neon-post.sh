@@ -30,6 +30,11 @@
 #                                     from the wallet's later earnings): only these, as the
 #                                     electrode's epoch.conf names them
 #   HELIUM_RPC=https://api.mainnet-beta.solana.com   where each newly onboarded hotspot is looked up
+#   MAKERS=https://onboarding.dewi.org/api/v2/hotspots/   and, not onboarded, its maker's record
+#   GENUINE="<Helium address> ..."   hotspots let through without asking anyone: for the day Helium's or the
+#                                     makers' servers are gone for good and one holds up the epochs
+#   HOTSPOTS=/var/lib/neon-post/helium-hotspots.txt   our own copy of Helium's list of onboarded hotspots,
+#                                              asked when the two above do not answer (owner 2026-12-26)
 #   LOCAL_EPOCHS=/var/lib/neon/reports/epochs   an electrode on this machine too: it gets each
 #                                              posted epoch, so its own claim answers stay current
 #                                              (default: this directory, when it exists; this
@@ -43,7 +48,8 @@ if [ "${1:-}" = --record-run ]; then
     f=/var/lib/neon-post/last-run
     # (75: another run held the lock, this one did nothing: not a run of its own, review 2026-11-19.)
     [ "${EXIT_STATUS:-}" = 75 ] && exit 0
-    printf '%s %s %s\n' "$(date +%s)" "${SERVICE_RESULT:-unknown}" "${EXIT_STATUS:-?}" > "$f.tmp" && mv -f "$f.tmp" "$f"
+    printf '%s %s %s\n' "$(date +%s)" "${SERVICE_RESULT:-unknown}" "${EXIT_STATUS:-?}" > "$f.tmp" && mv -f "$f.tmp" "$f" \
+        || rm -f "$f" "$f.tmp" # (a full disk: rather none than an earlier run's success)
     exit 0
 fi
 CONF=${NEON_POST_CONF:-/etc/neon/post.conf}
@@ -53,7 +59,12 @@ CONF=${NEON_POST_CONF:-/etc/neon/post.conf}
 CORE_HUBS=${CORE_HUBS:-}
 EXCUSE=${EXCUSE:-}
 CLAWBACK=${CLAWBACK:-}
+GENUINE=${GENUINE:-}
 HELIUM_RPC=${HELIUM_RPC:-https://api.mainnet-beta.solana.com}
+MAKERS=${MAKERS:-https://onboarding.dewi.org/api/v2/hotspots/}
+HOTSPOTS=${HOTSPOTS:-/var/lib/neon-post/helium-hotspots.txt}
+HOTSPOTS_LEAST=${HOTSPOTS_LEAST:-900000}
+HOTSPOTS_FROM=${HOTSPOTS_FROM:-https://entities.nft.helium.io/v2/hotspots}
 : "${NEON_ORACLE:?NEON_ORACLE missing in $CONF: each epoch is computed again here before it is posted}"
 : "${TREASURY:?TREASURY missing in $CONF (the treasury wallet, as in the electrode's epoch.conf)}"
 URL=${URL:-devnet}
@@ -70,6 +81,62 @@ mkdir -p "${LOCK%/*}"
 [ ! -L "$LOCK" ] || { echo "$LOCK is a link: nothing done" >&2; exit 1; }
 exec 9>>"$LOCK"
 flock -w 600 9 || { echo "already running"; exit 75; }
+
+# Our own copy of Helium's list of onboarded hotspots, one address a line (as the electrodes keep theirs:
+# neond's hotspots.rs): taken whole when there is none or it is a week old (the electrodes' may be 30 days old:
+# what they take from theirs is then in this one too, review 2026-12-27), and only ever added to. A
+# failure never stops the posting: the copy stays as it is, and the next run tries again; no more than 15
+# minutes are spent on it.
+renew_hotspots() (
+    set +e
+    # (One run at a time: what is there was left by a run that was cut off.)
+    d=$HOTSPOTS.new
+    rm -rf "$d"
+    [ ! -s "$HOTSPOTS" ] || [ -n "$(find "$HOTSPOTS" -mtime +6)" ] || exit 0
+    mkdir "$d" || exit 0
+    trap 'rm -rf "$d"' EXIT
+    trap 'exit 143' HUP INT TERM
+    cursor="" pages=0 until=$(($(date +%s) + 900))
+    while [ "$pages" -lt 1000 ]; do
+        [ "$(date +%s)" -lt "$until" ] || { echo "Helium's list of hotspots not copied (15 minutes were not enough): the copy here stays as it is" >&2; exit 0; }
+        set -- --data-urlencode subnetwork=iot
+        [ -z "$cursor" ] || set -- "$@" --data-urlencode "cursor=$cursor"
+        curl -fsS -G -m 60 --retry 4 --retry-max-time 180 --max-filesize 30000000 -o "$d/page" "$HOTSPOTS_FROM" "$@" &&
+            jq -r '.items[].entity_key_str | strings | select(test("^[1-9A-HJ-NP-Za-km-z]{40,64}$"))' "$d/page" >> "$d/new" &&
+            next=$(jq -r 'if has("cursor") | not then error("no cursor") elif (.items | length) > 0 then .cursor // "" else "" end' "$d/page") ||
+            { echo "Helium's list of hotspots not copied (page $((pages + 1))): the copy here stays as it is" >&2; exit 0; }
+        pages=$((pages + 1))
+        [ -n "$next" ] && [ "$next" != "$cursor" ] || break
+        cursor=$next
+    done
+    [ -z "$next" ] || { echo "Helium's list of hotspots not copied (it does not end): the copy here stays as it is" >&2; exit 0; }
+    # Fewer is not the whole list (1,035,854 in 2026-12): an answer cut short, or changed.
+    got=$(wc -l < "$d/new")
+    [ "$got" -ge "$HOTSPOTS_LEAST" ] || { echo "Helium's list of hotspots not copied (only $got in it): the copy here stays as it is" >&2; exit 0; }
+    [ ! -s "$HOTSPOTS" ] || cat "$HOTSPOTS" >> "$d/new" || exit 0
+    LC_ALL=C sort -u -T "$d" "$d/new" > "$d/all" && sync "$d/all" && mv "$d/all" "$HOTSPOTS" &&
+        echo "our copy of Helium's list of hotspots renewed: $(wc -l < "$HOTSPOTS")"
+    exit 0
+)
+in_copy() { [ -s "$HOTSPOTS" ] && grep -qxF -- "$1" "$HOTSPOTS"; }
+
+# Whether a maker registered the hotspot $1 (its Helium address) with Helium's onboarding server:
+# "maker <name>", "none" (the server's own "not found"), or "error" (anything else: no answer, a proxy's).
+maker_of() {
+    said=error
+    for try in 1 2 3; do
+        resp=$(curl -sS -m 30 -w '\n%{http_code}' "$MAKERS$1") || resp=""
+        said=$(printf '%s\n' "$resp" | sed '$d' | jq -r --arg h "$1" --arg code "$(printf '%s\n' "$resp" | tail -n 1)" '
+            if $code == "200" and .success == true and (.data | type) == "object" then
+                if .data.onboardingKey == $h and (.data.maker.name | type) == "string"
+                then "maker " + (.data.maker.name | gsub("[^ -~]"; "?")) else "none" end
+            elif $code == "404" and .success == false then "none" else "error" end' 2>/dev/null) || said=error
+        [ -n "$said" ] || said=error
+        [ "$said" = error ] || break
+        sleep $((try * 5))
+    done
+    printf '%s\n' "$said"
+}
 
 remote() {
     ssh -i "$SSH_KEY" -p "$PORT" -o BatchMode=yes -o ConnectTimeout=30 \
@@ -110,6 +177,7 @@ set_aside_cancelled() {
     esac
 }
 
+renew_hotspots
 waiting=$(remote list)
 [ -n "$waiting" ] || { echo "no epoch waiting"; exit 0; }
 for n in $waiting; do
@@ -272,7 +340,7 @@ for n in $waiting; do
         # Each hotspot the electrode added since the previous epoch, looked up on Helium (its
         # onboarding account on Solana mainnet) from here too (owner 2026-11-12): the electrode's
         # word alone does not let a chip earn. No answer: not posted (try again later).
-        added=0
+        added=0 makers=0 copied=0
         # Base58 addresses only (anything else stops the post); the new ones, or all of them when the
         # previous epoch is the electrode's word. With globbing off: they come from the electrode.
         set -f
@@ -280,6 +348,7 @@ for n in $waiting; do
         list=$(jq -e -r --slurpfile p "$prev" "$which"' | if all(.[]; type == "string" and test("^[1-9A-HJ-NP-Za-km-z]{20,64}$")) then .[] else error("not a Helium address") end' "$theirs_file") ||
             { [ $? -eq 4 ] || { echo "epoch $n: the electrode's onboarded list is not a list of Helium addresses: not posted" >&2; exit 1; }; }
         for h in $list; do
+            case " $GENUINE " in *" $h "*) echo "epoch $n: $h let through (GENUINE in $CONF)"; continue ;; esac
             acct=$("$NEON_ORACLE" --onboarding-account "$h") || { echo "epoch $n: $h is not a Helium address: not posted" >&2; exit 1; }
             owner=error
             # A public RPC limits each address: a few tries, a pause between hotspots.
@@ -293,13 +362,25 @@ for n in $waiting; do
             done
             case "$owner" in
                 "${acct#* }") added=$((added + 1)) ;;
-                error) echo "epoch $n: Helium's onboarding of $h could not be looked up ($HELIUM_RPC): not posted (try again later)" >&2; exit 1 ;;
-                *) echo "epoch $n: the electrode lists $h as onboarded, but Helium does not: not posted" >&2; exit 1 ;;
+                # No answer: our own copy, or its maker, can still say yes (as genuine() does).
+                error) if in_copy "$h"; then copied=$((copied + 1)); continue; fi
+                    case "$(maker_of "$h")" in maker\ *) makers=$((makers + 1)); sleep 1; continue ;; esac
+                    echo "epoch $n: Helium's onboarding of $h could not be looked up ($HELIUM_RPC): not posted (try again later; gone for good: name it in GENUINE in $CONF)" >&2; exit 1 ;;
+                # Never onboarded on Helium: genuine all the same when its maker registered the chip
+                # (owner 2026-10-15 and 2026-12-22), as the electrodes take it (neond's hardware.rs,
+                # genuine(): the same answer read the same way).
+                *) case "$(maker_of "$h")" in
+                    maker\ *) makers=$((makers + 1)) ;;
+                    none) echo "epoch $n: the electrode lists $h as genuine, but it is not onboarded on Helium and no maker registered it: not posted" >&2; exit 1 ;;
+                    *) if in_copy "$h"; then copied=$((copied + 1)); continue; fi
+                        echo "epoch $n: $h is not onboarded on Helium, and its maker's record could not be looked up ($MAKERS): not posted (try again later; gone for good: name it in GENUINE in $CONF)" >&2; exit 1 ;;
+                esac ;;
             esac
             sleep 1
         done
         set +f
-        echo "epoch $n: $added hotspot(s) looked up on Helium from here, each onboarded"
+        echo "epoch $n: $((added + makers)) hotspot(s) looked up from here: $added onboarded on Helium, $makers registered by their maker"
+        [ "$copied" = 0 ] || echo "epoch $n: $copied hotspot(s) taken from our copy of Helium's list (its servers did not answer)"
     fi
     set -f
     for x in $(jq -r '.excused // [] | .[]' "$theirs_file"); do

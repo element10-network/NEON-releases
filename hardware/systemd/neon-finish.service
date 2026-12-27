@@ -1,0 +1,12 @@
+[Unit]
+Description=Neon: finish what the install could not download
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/bin/sh /opt/neon/src/NEON/hardware/scripts/neon-finish.sh
+Restart=on-failure
+RestartSec=300
+
+[Install]
+WantedBy=multi-user.target
