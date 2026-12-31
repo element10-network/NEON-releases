@@ -8,21 +8,21 @@ on the main Solana network yet.
 
 ## 1. Plug it in
 
-Starting from an old hotspot? How to write the card for a RAK or a Nebra, step by step:
+Starting from an old hotspot? How to write the card for a RAK Hotspot or a Nebra, step by step:
 **[element10.network/install.html](https://element10.network/install.html)**.
 
 1. Connect the antenna before the power (a radio without its antenna can be damaged).
 2. Connect a network cable to your router, then the power.
 3. Wait up to 30 minutes the first time.
 
-No cable? (A RAK only: a Nebra always needs the cable.) A few minutes after you switch it on (up
+No cable? (A RAK Hotspot only: a Nebra always needs the cable.) A few minutes after you switch it on (up
 to about 5 the first time **(verify)**), the atom opens its own Wi-Fi called **Neon Setup …**. Join it with your phone: a page opens by itself (if not, open
 **http://10.42.0.1** in the browser; if the phone says the network has no internet, choose to stay connected).
 Choose your home Wi-Fi, type its password and press **Join**. The Neon Setup network goes away: put your phone
 back on your home Wi-Fi, wait up to 30 minutes while the atom installs, then go on with step 2. If it cannot
 join, Neon Setup comes back after a few minutes: join it again, the page says what went wrong.
 
-Later, with no network (moved, a new router), a RAK opens its own Wi-Fi again after 2 minutes, now called
+Later, with no network (moved, a new router), a RAK Hotspot opens its own Wi-Fi again after 2 minutes, now called
 **Neon …**. Join it, log in with the panel password, and under **Settings → Network** choose **Wi-Fi**, then
 your network, **Connect**.
 
@@ -45,7 +45,7 @@ again; do not write that card anew: the copy of your old system is on it).
 2. Only if you wrote a setup password in `neon.txt` on the SD card (`NEON_SETUP_PASSWORD`; there is none by
    default) the page first asks for it, as a **setup code**; it also opens the **Neon Setup** Wi-Fi then.
    An atom reset by its owner asks for the code the reset showed them: ask whoever gave you the atom.
-3. The setup page is one page: **Network connection** (Cable, or on a RAK Wi-Fi), **your name** (the atom names
+3. The setup page is one page: **Network connection** (Cable, or, on a RAK Hotspot, Wi-Fi), **your name** (the atom names
    itself), the **Invite code** (only if you have not typed it at neon.directory), the **Meshtastic preset**, a
    **panel password**, then **Payout wallet** and **Position**. The preset must be the one the
    Meshtastic users near you use: it often differs from region to region (in Poland from one area to the

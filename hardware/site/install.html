@@ -52,6 +52,14 @@
   .btn.secondary { background: var(--chip); color: var(--text); border: 1px solid var(--line); }
   section.card > h2 { margin: 0; padding: var(--s) var(--m); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--heading);
                       border-bottom: 1px solid var(--line); font-weight: 650; }
+  /* A maker's logo before the model: its letters as high as the capitals beside it (RAK's emblem stands higher). */
+  .maker { fill: currentColor; flex: none; width: auto; height: 12px; }
+  .maker.rak { height: 18px; }
+  .btn { gap: var(--s); }
+  section.card > h2:has(.maker) { padding: var(--m); }
+  /* In a header on its own line, the text under it (owner 2026-12-27). */
+  h2 .maker { display: block; height: 16px; margin-bottom: var(--s); color: var(--text); }
+  h2 .maker.rak { height: 24px; }
   h3 { margin: 0 0 4px; font-size: 15px; }
   .rows { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rows li { padding: var(--m); border-top: 1px solid var(--line); }
@@ -102,6 +110,11 @@
 </style>
 </head>
 <body>
+  <!-- The makers' own logos, in one colour (owner 2026-12-27). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <path id="logo-rak" fill-rule="evenodd" d="M161 400c-28-3-35-5-38-14c-4-11-2-23 6-32c5-5 2-4 25-4c7 0 16 0 18 0c8-1 18-3 19-4c0 0 1-1 1-1c2 0 12-3 14-4c1-1 5-2 8-4c18-8 30-17 53-41c2-2 4-4 5-4c2-1 5-3 8-6c3-3 3-3 5-1c8 7 14 9 23 10c3 1 4 1 4 2c0 2-8 20-10 22c0 0-1 2-3 4c-1 2-2 5-3 6c-1 1-2 2-3 3c-4 7-10 14-19 23c-6 6-10 10-12 11c0 0-3 2-5 3c-9 7-28 17-39 21c-3 1-6 2-7 2c-1 1-3 1-3 1c-1 0-2 0-2 1c-1 0-4 1-11 2c-2 1-4 1-4 1c-1 1-2 1-2 1c-2 0-11 1-12 1c-2 1-14 1-16 1zM741 338c-32 0-29 0-30-5c-1-1-2-3-2-3c0 0 0-1 0-2c0-1 0-2-1-3c-1-4-2-11-3-25c0-9-1-18-2-21c0-2 0-6-1-7c-1-9-2-15-3-16c-1 0-1-1-1-1c0-1-2-6-4-8c-1-2-1-3-1-3c0 0-1-1-2-1c0-1-1-2-1-2c-1-3-13-9-20-10c-5-2-73-2-74-1c-1 1-1 10-1 53c0 42 0 52 0 53l-1 1l-29 1c-24 0-29 0-29-1c-2-1-2-274-1-275c1-1 3-1 81-1c83 0 86 0 89 2c0 1 1 1 2 1c4 0 19 6 28 12c5 4 16 16 16 17c0 1 1 1 1 2c2 1 8 13 8 16c3 6 3 9 3 10c0 1 1 3 1 3c1 2 1 18 0 24c-1 10-1 11-3 15c0 2-1 4-1 4c0 2-6 14-9 18c-1 1-2 2-2 3c-1 1-10 9-12 10c-1 1-2 2-3 2c0 1-3 2-6 4c-7 3-7 3 2 7c5 3 7 4 13 9c6 6 12 16 14 26c3 10 4 22 5 31c0 4 0 10 0 13c1 3 1 9 1 12c1 13 5 27 8 32c1 2 1 4-1 4c-1 0-14 0-29 0zM134 337c-6-1-14-5-14-8c0 0-1-1-1-2c-4-7-3-22 0-26c1-1 1-2 2-3c1-2 3-5 6-7l2-2l3 1c3 0 6 1 10 2c7 2 28 3 37 2c13-2 26-4 33-6c2-1 5-1 6-2c1 0 4 0 5-1c4-1 7 0 12 4c1 1 9 4 12 5c4 1 4 2 1 6c-5 3-6 4-8 7c-5 4-11 8-15 11c-2 1-4 2-5 2c0 1-2 2-3 2c-1 1-3 2-4 3c-1 0-2 1-4 2c-1 0-3 1-3 1c-1 1-9 4-13 5c-10 2-14 3-18 4c-5 0-37 1-41 0zM780 337c-1-1-1-1 0-3c0 0 1-2 1-4c1-1 2-5 3-7c1-2 2-5 2-6c3-8 5-14 6-16c1-1 1-2 1-2c0-1 1-3 2-5c1-3 2-5 2-5c0-1 0-2 1-3c0-1 1-4 2-7c3-6 4-9 6-15c1-2 2-5 2-5c0-1 0-1 0-2c1 0 2-2 2-4c3-7 7-19 9-22c1-3 2-6 3-8c0-2 1-4 2-5c0-1 1-4 2-5c0-2 1-5 2-7c1-3 2-5 2-6c0-1 1-2 1-2c1-1 1-2 1-2c0-1 3-8 4-12c1-1 1-2 1-2c0-1 1-2 1-3c0-1 1-3 2-5c1-2 2-5 2-5c0-1 1-4 2-7c1-2 3-7 5-10c1-4 2-8 3-9c0-2 1-5 2-7c3-5 5-11 8-19c1-3 2-6 2-7c1 0 1-2 2-4c1-2 2-5 2-6c1-1 1-3 2-4c1-3 5-15 6-16c0 0 1-2 1-4c1-2 2-4 2-6c1-1 2-3 2-5c1-4-1-4 33-4c35 0 32-1 33 5c1 4 5 12 6 15c0 1 1 2 1 3c0 1 1 3 2 5c0 1 1 3 1 3c0 1 0 2 1 3c1 3 4 12 4 13c0 0 1 1 1 2c1 1 1 2 2 4c0 1 1 3 2 5c0 1 1 3 1 4c1 1 1 3 5 13c1 2 3 6 4 8c1 3 2 6 2 6c0 1 2 5 3 10c2 4 3 8 3 9c1 0 4 9 6 15c1 1 2 5 4 9c1 4 2 8 3 9c0 1 1 2 1 4c1 1 2 3 2 4c0 1 1 3 2 5c0 2 2 6 4 10c1 4 3 8 3 10c1 1 2 3 2 5c1 2 2 5 3 8c2 3 3 8 4 11c1 2 3 8 5 12c1 4 3 9 4 11c0 1 1 3 1 4c1 3 3 6 5 13c1 3 2 6 3 6c0 1 1 4 2 6c0 2 1 4 2 5c0 1 1 3 3 10c1 3 3 6 3 8c1 1 1 2 0 3c0 0-8 1-31 1c-34 0-31 0-32-5c-1-1-1-4-2-5c-3-9-4-11-5-15c-2-5-3-10-4-11c-1-2-4-13-4-14c0 0-4-11-5-11c-1-1-102-1-103 0c0 1-3 8-7 20c-1 2-2 4-2 5c0 0-1 1-1 2c0 0 0 2-1 5c-2 4-3 6-4 10c-1 2-2 4-2 6c-2 4-2 6-3 8c-1 5 1 5-32 5c-25 0-29 0-29-1zM1062 337c0-1 0-274 0-275c1-1 58-2 60 0l0 1l1 55l0 55l1 0c0 0 1 0 2-1c0 0 2-2 3-3c1-1 5-5 8-9c4-4 9-9 11-11c6-7 18-20 22-24c2-2 6-6 8-9c3-2 7-7 10-10c3-3 5-5 6-6c0-1 5-5 9-10c5-5 9-10 10-11c2-1 10-10 14-15l4-3l36 0c20 0 36 0 37 0c1 1 0 2-9 11c-15 16-52 53-68 70c-8 8-16 16-18 18c-2 2-4 4-5 4c0 1-2 2-3 3c-2 3-3 3 1 8c2 3 4 6 4 7c1 0 1 1 2 1c0 1 2 3 4 6c2 3 4 6 4 7c1 0 3 3 5 6c2 3 5 7 6 9c2 2 4 5 5 7c2 2 4 4 5 6c1 2 3 5 4 6c1 2 3 5 4 6c1 1 2 3 3 4c0 1 2 3 3 5c2 2 4 4 4 5c1 1 2 3 3 5c2 1 3 3 3 4c1 1 5 7 8 10c1 2 2 4 3 5c1 1 2 3 3 4c1 1 2 4 3 5c2 3 5 7 11 15c1 1 2 3 3 4c0 1 2 3 3 5c1 1 3 4 4 5c1 2 2 3 3 4c0 1 2 3 3 5c1 2 3 5 5 7c5 6 5 7 5 8l0 2l-37 0l-37 0l-1-2c-1 0-2-2-3-3c0-1-1-3-2-4c-1-1-2-3-3-5c-1-1-2-3-4-5c-1-2-2-4-3-4c0-1-2-3-3-5c-2-3-3-5-4-6c0-1-1-3-2-3c0-1-1-1-1-2c0 0 0-1-1-1c-1-1-4-6-8-12c-3-5-7-10-7-11c-1 0-2-2-3-3c-2-4-8-13-9-15c-1-1-3-4-6-8c-2-4-4-7-5-7c0-1-1-2-1-2c0-1-1-3-2-4c-1-2-5-7-8-11c-8-12-7-11-8-11c-1 1-9 9-13 13c0 0-1 1-2 1c0 1-3 4-7 8c-3 3-7 6-7 7c0 0-2 2-3 3l-3 3l0 43c0 42 0 44 0 45c-2 1-59 1-60 0zM101 313c-5-3-17-8-19-10c-1-1-3-2-4-2c-1-1-11-7-15-10c-5-4-13-11-18-16c-2-2-4-4-4-4c0 0-1-1-1-1c-1-1-3-4-5-6c-6-7-6-8-7-9c0-1-2-4-3-6c-4-6-11-19-11-20c0 0 0-1 0-1c-1-1-2-4-3-7c-1-4-3-7-3-8c-1-2-4-15-4-17c0 0-1-2-1-5c-2-8-3-25-3-33c2-15 2-18 3-19c0 0 0-1 0-2c2-10 9-14 20-15c13-2 30 9 27 16c0 3 0 28 0 32c1 1 1 4 1 7c3 17 7 29 16 46c2 2 3 5 3 5c1 0 1 1 1 1c0 3 15 21 27 33c7 6 9 8 10 11c2 3 3 5 6 8c3 3 3 3 1 5c-3 3-7 9-8 13c-1 2-2 5-3 11c0 3-1 4-3 3zM306 283c-7-2-18-10-17-13c0-1 2-10 3-13c4-19 1-48-7-77c-2-8-1-9 1-11c1-1 1-1 1-2c0 0 1-1 2-3c2-4 5-11 5-13c0-1 0-2 0-2c1-2 9 7 19 20c6 7 16 25 18 32c0 1 1 3 1 5c2 4 3 10 5 21c1 9 0 41-2 44c0 0 0 1-1 2c-3 8-16 13-28 10zM152 282c-9-1-24-5-27-7c-6-4-10-21-6-29c0 0 1-2 2-4c2-5 9-10 14-12c4 0 15-1 43-1c9 0 21-1 26-1c12 0 13 0 13 0c0 1 1 7 1 23c0 11 1 17 2 20c1 2 0 4-1 4c0 0-3 0-5 1c-7 2-20 4-27 5c-2 0-5 0-7 1c-6 0-23 1-28 0zM251 282c-6-1-12-4-15-7c0-1-2-2-2-3c-1-1-2-3-3-5l-2-4l0-17c0-9-1-27-1-39c0-13 0-23 0-24c0-1 3-1 19-2c15 0 16 0 19-1c7-2 8-2 9 3c2 12 3 17 4 20c0 2 1 5 1 6c3 19 3 33 0 46c-3 20-8 26-20 26c-2 1-4 1-5 1c0 0-2 0-4 0zM370 278c-6 0-16-6-18-9c0-1-1-2-1-2c-2-1-2-3-1-12c0-12-1-28-3-36c0-1 0-4 0-5c-1-2-1-5-2-8c-1-2-2-5-2-6c0-1-1-2-1-2c0 0-1-1-1-1c0-1-3-9-6-14c-2-5-8-15-11-19c0 0-2-3-3-5c-2-2-8-8-15-16c-10-10-13-13-14-15c-3-4-5-7-7-9c-3-2-3-3 1-7c5-5 7-10 8-19c1-6 1-7 5-5c2 1 11 5 13 6c5 3 13 7 18 11c5 4 7 5 9 7c1 1 3 3 5 4c9 7 19 18 26 29c9 12 10 15 14 25c1 1 2 2 2 4c1 1 1 2 1 2c0 0 0 1 1 2c2 4 2 6 3 7c0 1 0 3 1 6c4 13 7 31 6 46c0 14-1 25-4 30c0 2-1 3-1 3c0 1-5 6-7 7c-4 2-11 2-16 1zM101 248c-1-1-4-3-5-5c-2-1-4-4-5-6c-3-2-7-8-10-13c-1-2-2-3-5-8c-1-2-1-3-2-3c0-1 0-1-1-2c0-1-2-5-5-12c0-1-1-4-2-7c0-4-1-7-2-8c-4-18-3-53 3-60c8-10 26-10 37-1c6 5 7 7 5 12c-2 7-4 25-3 34c0 13 1 16 4 34c1 8 1 8 4 18c2 7 2 7-2 12c-2 4-5 9-6 14c-1 4-2 5-5 1zM947 230c2 0 1-1-1-7c-1-3-3-7-3-9c-1-2-2-5-2-6c-1-1-1-4-2-5c0-2-2-6-3-9c-4-11-7-20-8-22c0-2 0-3 0-3c-1 0-1-2-2-5c-2-7-3-8-3-9c-1-4-6-16-7-20c-2-6-3-6-5 0c-1 1-1 3-2 4c0 1-1 3-2 5c0 3-1 6-2 8c-1 1-2 4-2 4c0 1-1 4-2 6c0 2-2 5-2 7c-1 3-2 5-2 6c-1 1-1 3-2 5c0 1-1 3-1 3c0 1-1 1-5 14c-6 16-7 20-8 24c-3 6-3 8-3 9c1 1 68 1 69 0zM126 220c-1 0-1-1-1-3c-1-1-1-3-1-4c-7-23-8-50-5-67c0-3 1-5 1-6c2-9 7-19 10-19c0 0 1 0 2-1c5-4 23-2 30 4c8 7 9 15 9 58c0 6 0 17 1 23c0 15 2 13-15 13c-17 1-23 1-25 2c-4 1-5 2-6 0zM675 185c0 0 2-1 4-1c12-3 19-10 23-21l2-6l0-10l0-10l-2-5c-1-2-2-5-2-5c0-1-1-2-1-3c-1 0-2-1-2-2c-1-2-8-8-9-8c0 0-2-1-4-2c-2-1-4-2-6-2c-1 0-3-1-3-1c-2-1-77-1-79 0c-1 1-1 75 0 77c1 1 77 0 79-1zM183 171c-1-1-1-2-1-16c-1-15-1-22-2-24c-2-4-1-6 2-6c1-1 4-1 5-1c2-1 6-2 9-2c3-1 8-2 9-2c2 0 5-1 8-1c2 0 5-1 7-1c5-1 27 0 32 1c23 4 29 8 30 21c0 13-3 21-12 27c-6 3-6 3-48 4c-15 0-29 1-33 1c-5 0-5 0-6-1zM112 114c-5-5-12-8-20-9c-4-1-5-2-4-4c0-2 4-11 6-13c0-1 1-3 2-4c0-1 1-3 2-4c0 0 2-2 3-4c1-2 2-4 3-5c1-1 2-3 2-3c1-1 1-2 1-2c1 0 2-1 2-2c3-5 23-27 25-27c0 0 1-1 3-2c1-1 3-3 5-4c1-1 4-3 5-3c1-1 2-2 2-2c0 0 1-1 3-2c3-2 24-13 26-13c0 0 2-1 5-2c2 0 4-1 6-2c1 0 3 0 4-1c3-1 12-3 24-5c17-3 46 0 55 6c7 6 9 20 3 31c-1 3-5 8-5 8c-1 0-2 1-3 2l-2 2l-12 0c-10-1-15 0-19 0c-10 1-13 1-16 2c-5 1-12 2-13 3c-6 2-12 4-12 4c-1 0-2 1-2 1c-1 1-2 1-2 1c0 0-3 1-5 2c-3 2-5 3-6 3c-1 0-2 1-2 2c-1 0-4 2-7 4c-11 8-20 16-34 30c-3 3-5 5-6 5c-4 2-8 5-10 7c-3 3-2 3-7 0zM169 113c-3-2-10-5-14-6c-5-2-6-2-6-3c0-2 14-14 22-19c2-2 4-3 4-3c1-1 2-1 2-1c1-1 2-1 3-2c2-1 4-3 6-4c3-1 5-2 5-2c2-1 6-3 9-4c3-1 5-2 6-2c8-4 50-7 60-4c10 2 15 7 17 16c1 5 0 13-1 17c-1 1-1 1-1 2c0 2-8 12-10 12c-1 0-4 0-7-1c-6-1-8-1-15-2c-4-1-29-1-33 0c-2 0-5 1-7 1c-2 0-4 0-6 1c-1 0-4 1-7 1c-6 1-13 3-18 4c-5 2-6 2-9-1z"/>
+    <path id="logo-nebra" fill-rule="evenodd" d="M511 398c-5-3-11-14-14-26c-3-11-3-326-1-338c3-10 10-24 15-26c5-2 354-2 360 0c3 1 6 5 10 14l6 13l1 27c0 19 0 27-2 29c-1 2-20 2-129 2c-124 0-127 0-128 3c-2 4-3 60-1 65c1 2 12 2 112 2c98 0 111 1 113 3c4 4 4 73-1 76c-2 1-40 1-112 1c-83 0-110 1-111 2c-3 3-3 64 0 67c1 1 32 1 129 1c124 0 127 1 128 4c1 1 2 13 2 26l0 24l-7 15c-6 13-7 16-12 17c-8 2-353 1-358-1zM1713 398c-3-1-11-13-26-38c-1-3-6-11-11-18c-5-7-14-22-21-33c-20-32-24-38-27-39c-5-2-112-1-114 1c-2 2-2 17-2 61c0 54 0 58-3 60c-5 2-121 2-126-1c-5-2-5-3-2-26c7-59 30-113 58-134c30-22 55-30 131-40c20-3 41-6 47-6c13-2 29-7 39-12c32-16 33-58 1-74l-9-5l-68-1c-47 0-69 0-71 2c-4 1-4 3-4 38c0 29 0 37-2 38c-5 5-60-22-75-36c-6-6-21-27-21-30c0 0-1-4-3-8c-9-20-15-43-22-81c-2-10-10-9 166-9c111 0 166 0 176 1c42 6 72 24 85 52c2 4 4 9 5 11c2 4 6 29 6 42c1 41-17 73-48 86c-12 5-12 6 0 25c6 9 13 21 17 27c3 5 9 15 13 21c4 6 10 16 13 21c7 13 11 14 15 5c3-9 6-17 10-24c2-3 3-7 3-8c0-1 2-5 4-9c6-14 9-21 13-32c7-16 9-20 12-27c2-4 4-8 4-9c0-2 3-10 10-23c2-4 3-7 3-8c0-1 2-6 4-11c3-5 5-11 6-14c2-3 4-8 6-12c2-4 4-9 4-12c1-2 2-4 3-5c1-1 3-8 6-15c3-7 7-15 8-17c1-2 2-4 2-5c0-2 6-16 11-25c1-3 2-5 2-6c0-4 14-33 17-35c1 0 36-1 77-1c80 0 83 0 83 8c0 1 1 5 3 8c3 7 8 17 13 30c4 9 7 17 12 29c2 4 6 12 8 18c3 6 6 13 7 16c2 4 4 9 6 13c2 4 5 11 6 14c2 3 3 7 3 8c0 1 2 5 4 9c2 4 5 11 6 15c2 4 5 10 7 14c2 3 3 6 3 8c0 1 1 5 3 9c2 4 5 11 7 15c2 4 5 10 6 13c2 4 4 7 4 8c0 1 1 6 3 10c2 4 5 10 6 14c2 3 5 10 6 14c2 4 6 12 8 18c3 5 6 13 7 16c1 3 4 9 6 12c1 4 4 11 7 17c5 13 8 20 12 29l4 7l-6 9c-3 5-8 11-12 14l-5 5l-50 0c-52 0-57-1-58-7c0-2-2-6-3-9c-2-4-4-9-9-23c-1-3-3-9-5-13c-2-4-3-8-3-9c0-4-2-4-88-4c-96 0-87-1-92 13c-7 19-10 26-13 32c-1 3-3 8-3 10c0 9 3 9-109 10c-56 0-104-1-106-2zM15 391c-2-1-6-6-9-12l-5-11l0-169l0-169l5-9c7-15 2-14 78-14c40 0 68 0 69 1c3 2 12 13 53 68c12 16 25 34 29 39c4 6 11 15 15 21c4 5 17 23 29 40c12 16 26 35 32 43c12 17 18 23 20 22c1-1 2-43 2-116c0-79 1-115 2-116c1-2 13-2 54-2c61-1 55-3 66 23c3 9 4 331 0 339c-1 2-3 6-3 8c-1 2-4 7-6 10l-5 6l-64 0l-63 0l-4-4c-4-4-33-41-96-123c-21-26-55-70-65-83c-6-8-13-16-15-20c-8-12-7-14-8 111c0 110 0 116-3 118c-4 2-103 2-108-1zM936 392c-4-1-6-4-11-14l-7-13l0-162c0-117 0-165 1-169c5-13 10-24 14-26c7-3 311-2 329 1c43 8 74 33 81 68c10 48-45 91-132 103c-25 3-30 10-9 12c57 6 115 34 137 65c43 65-1 127-97 135c-20 2-300 2-306 0zM1207 308c31-15 33-53 2-67l-9-4l-73 0c-55 0-74 0-75 2c-3 2-3 67 0 71c1 4 3 4 73 3l73 0l9-5zM2085 244c0-2-1-7-3-11c-2-4-4-8-4-9c0-2-1-5-2-7c-1-3-3-7-4-10c-1-3-4-11-6-17c-5-13-9-25-12-33c-1-3-3-8-4-11c-2-3-3-8-4-12c-1-3-3-7-3-7c-1-1-2-4-3-8c-1-10-6-9-11 4c-2 5-5 14-6 19c-2 4-5 12-7 18c-2 5-5 12-6 16c-2 4-3 8-3 9c0 2-2 6-4 9c-2 3-3 7-3 9c0 1-1 5-3 9c-2 3-4 8-4 10c0 1 0 4-1 4c-1 1-3 5-4 9c-4 14-6 13 49 13l47-1l1-3zM1192 154c30-10 28-52-3-59c-12-3-134-2-137 1c-4 4-3 55 1 59c3 3 128 2 139-1z"/>
+  </defs></svg>
 <div class="wrap">
   <header class="card"><svg class="logo" role="img" aria-label="NEON" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 405.18 125.05">
   <path d="M80.03,125.05c-5.52,0-10-4.48-10-10V45.02s-.13-6.99-3.57-13.53c-4.07-7.73-11.08-11.49-21.44-11.49s-17.37,3.76-21.44,11.49c-3.44,6.54-3.57,13.52-3.57,13.59v69.97c0,5.52-4.48,10-10,10S0,120.57,0,115.05V45.02c0-1.14.15-11.42,5.43-21.98C12.86,8.18,26.92,0,45.02,0s32.16,8.18,39.58,23.04c5.28,10.56,5.43,20.84,5.43,21.98v70.03c0,5.52-4.48,10-10,10Z" class="logo-1"/>
@@ -110,14 +123,14 @@
   <path d="M395.18,125.05c-5.52,0-10-4.48-10-10V45.02s-.13-6.99-3.57-13.53c-4.07-7.73-11.08-11.49-21.44-11.49s-17.37,3.76-21.44,11.49c-3.44,6.54-3.57,13.52-3.57,13.59v69.97c0,5.52-4.48,10-10,10s-10-4.48-10-10V45.02c0-1.14.15-11.42,5.43-21.98,7.43-14.86,21.49-23.04,39.58-23.04s32.16,8.18,39.58,23.04c5.28,10.56,5.43,20.84,5.43,21.98v70.03c0,5.52-4.48,10-10,10Z" class="logo-1"/>
   <circle cx="185.08" cy="115.05" r="10" class="logo-2"/>
 </svg>
-    <nav><a href="./">Neon Network</a><a href="#rak">RAK</a><a href="#nebra">Nebra</a><a href="#find">Set it up</a><a href="#help">Help</a></nav>
+    <nav><a href="./">Home</a><a href="#rak">RAK Hotspot</a><a href="#nebra">Nebra</a><a href="#find">Set it up</a><a href="#help">Help</a></nav>
   </header>
 
   <div class="card intro">
     <h1>Set up your atom</h1>
     <p>From an old Helium hotspot to a running atom. You need about an hour, most of it waiting. No commands to type, and
       no screen or keyboard on the hotspot.</p>
-    <div class="btns"><a class="btn" href="#rak">I have a RAK</a><a class="btn" href="#nebra">I have a Nebra</a></div>
+    <div class="btns"><a class="btn" href="#rak"><svg class="maker rak" role="img" aria-label="RAK" viewBox="0 0 1315 400"><use href="#logo-rak"/></svg>Hotspot V2</a><a class="btn" href="#nebra"><svg class="maker nebra" role="img" aria-label="Nebra" viewBox="0 0 2274 400"><use href="#logo-nebra"/></svg>Indoor</a></div>
   </div>
 
   <section class="card" id="need"><h2>Before you start</h2>
@@ -126,7 +139,7 @@
         again for a new one.</p></li>
       <li><h3>A microSD card and a computer</h3><p>A card of 16 GB or more, a way to put it in your computer, and the free program
         <a href="https://etcher.balena.io">balenaEtcher</a>. Writing the card erases what is on it.</p></li>
-      <li><h3>A network cable to your router</h3><p>The Nebra needs it. The RAK can also use Wi-Fi from the start.</p></li>
+      <li><h3>A network cable to your router</h3><p>The Nebra needs it. The RAK Hotspot can also use Wi-Fi from the start.</p></li>
       <li><h3>A Solana wallet <small>(can wait)</small></h3><p>For the NEON your atom earns, such as Phantom or Solflare in your browser.
         You can add it later.</p></li>
     </ul>
@@ -137,10 +150,10 @@
       If Windows offers to format the card, choose <b>Cancel</b>: it cannot read all of it, and that is fine.</div>
   </section>
 
-  <section class="card" id="rak"><h2>RAK Hotspot Miner V2</h2>
+  <section class="card" id="rak"><h2><svg class="maker rak" role="img" aria-label="RAK" viewBox="0 0 1315 400"><use href="#logo-rak"/></svg>Hotspot Miner V2</h2>
     <div class="top">
       <p>Neon runs from the SD card, so you only swap the card. <b>You do not open the box.</b></p>
-      <figure class="todo">Drawing to come: the RAK from the front and from the back, with the SD card slot, the antenna connector, the network port and
+      <figure class="todo">Drawing to come: the RAK Hotspot from the front and from the back, with the SD card slot, the antenna connector, the network port and
         the power port marked</figure>
     </div>
     <ol class="list">
@@ -165,7 +178,7 @@
       phone back on your home Wi-Fi and wait up to 30 minutes.</div>
   </section>
 
-  <section class="card" id="nebra"><h2>Nebra Indoor with a ROCK Pi 4</h2>
+  <section class="card" id="nebra"><h2><svg class="maker nebra" role="img" aria-label="Nebra" viewBox="0 0 2274 400"><use href="#logo-nebra"/></svg>Indoor with a ROCK Pi 4</h2>
     <div class="top">
       <p>The Nebra keeps its system in its own memory. The Neon card writes Neon there once, and then you take the card out again.
         <b>You open the case for this.</b></p>
@@ -217,8 +230,8 @@
       <li><h3>neon.directory does not show the atom</h3><p>Wait the full 30 minutes, and check that your phone is on the same network as the atom, not on mobile
         data or a guest Wi-Fi. A VPN or iCloud Private Relay on the phone hides which network it is on: turn it off for this page (iPhone:
         Settings, Wi-Fi, the i of your network, Limit IP Address Tracking). Still nothing after an hour? Unplug the atom, plug it in again and wait 30 minutes more: it goes on with what is missing.
-        If that does not help, write to us; for a RAK, with the file <code>neon-status.txt</code> from its card.</p></li>
-      <li><h3>It asks to log in, and you never set it up</h3><p>Someone else on your network was first. Start again. RAK: write the card again. Nebra: put the
+        If that does not help, write to us; for a RAK Hotspot, with the file <code>neon-status.txt</code> from its card.</p></li>
+      <li><h3>It asks to log in, and you never set it up</h3><p>Someone else on your network was first. Start again. RAK Hotspot: write the card again. Nebra: put the
         card in your computer (never let Windows format it), delete <code>neon-flash-done.txt</code> on <b>FLASH-BOOT</b>, then begin at step 2.</p></li>
       <li><h3>The code is not accepted</h3><p>Check it letter by letter. One code works for two atoms (a second one after a reset). Lost or used up:
         <a href="./#join">sign up</a> again for a new one.</p></li>
@@ -232,13 +245,13 @@
         than one inside a room.</p></li>
       <li><h3>The MeshCore page stays empty</h3><p>The optional MeshCore radio hears only nodes nearby from inside a room. Put its antenna by a window or outside, 1 to 2
         metres from the hotspot. Never run it without its antenna.</p></li>
-      <li><h3>Back to Helium</h3><p>RAK: put the old card back. Nebra: the copy on the flasher card can be written back, but that takes some commands: write to
+      <li><h3>Back to Helium</h3><p>RAK Hotspot: put the old card back. Nebra: the copy on the flasher card can be written back, but that takes some commands: write to
         us and we help.</p></li>
       <li><h3>Anything else</h3><p>Write to <a href="mailto:neon-testers@enzyme42.com">neon-testers@enzyme42.com</a>, with a photo or a screenshot of what you see.</p></li>
     </ul>
   </section>
 
-  <footer><a href="./">Neon Network</a> · <a href="https://github.com/element10-network/NEON-releases/blob/main/GUIDE.md">The guide to using your atom</a></footer>
+  <footer><a href="./">Neon Network</a> · <a href="https://github.com/element10-network/NEON-releases/blob/main/GUIDE.md">The guide to using your atom</a><br>Neon Network is not affiliated with RAK or Nebra. Their names and logos belong to them.</footer>
 </div>
 </body>
 </html>
