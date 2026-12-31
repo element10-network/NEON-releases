@@ -26,7 +26,7 @@ hotspots, each with its own image in the release [`sd-image`](https://github.com
 - **RAK Hotspot Miner V2** (Raspberry Pi 4): `neon-atom-rpi.img.xz`, an SD card the atom runs from.
 - **Nebra Indoor Hotspot, ROCK Pi 4 version**: `neon-atom-nebra.img.xz`, a card that installs the atom into the hotspot's own memory.
 
-Or by hand, **on a RAK only**: on a fresh Raspberry Pi OS Lite (64-bit) (in the United States `sudo NEON_REGION=US915 sh` at the end,
+Or by hand, **on a RAK Hotspot only**: on a fresh Raspberry Pi OS Lite (64-bit) (in the United States `sudo NEON_REGION=US915 sh` at the end,
 else the radio is set for Europe):
 
 ```
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/element10-network/NEON-releases/mai
 
 Then open neon.directory (no internet: `http://<hostname>.local`, or `http://<address>:8080`) and finish the setup page. Atoms
 install new releases from here by themselves, between 03:00 and 05:00 UTC (panel: Settings → Updates).
-The RAK's image in Raspberry Pi
+The RAK Hotspot's image in Raspberry Pi
 Imager: **App options → Content repository → Use custom URL**
 `https://github.com/element10-network/NEON-releases/releases/download/sd-image/os-list.json`, then
 **Neon atom**, and your Wi-Fi in Imager's customisation.
